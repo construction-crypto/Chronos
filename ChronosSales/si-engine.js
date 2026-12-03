@@ -1,4 +1,3 @@
-// Chronos Sales Intelligence (SI) — Deterministic local scoring & routing for Handyman Painting L.L.C
 export function scoreLead(lead, allLeads = [], reps = []) {
   let score = 35;
   const val = Number(lead.value || 0);
@@ -25,15 +24,15 @@ export function scoreLead(lead, allLeads = [], reps = []) {
   const rep = reps.find(r => r.id === lead.repId);
   const openCount = allLeads.filter(l => l.repId === lead.repId && !['Won', 'Lost'].includes(l.stage)).length;
 
-  let nextAction = 'Log initial scope & contact details';
+  let nextAction = 'Log initial scope and customer contact details';
   if (lead.stage === 'New Inquiry') {
-    nextAction = lead.repId ? 'Book walk-through slot on rep timeline' : 'Assign sales rep & send missed-call/inquiry reply';
+    nextAction = lead.repId ? 'Book walk-through slot on rep timeline' : 'Assign sales rep and send initial response';
   } else if (lead.stage === 'Walk-Through Booked') {
-    nextAction = 'Prepare itemized scope & send estimate after walk-through';
+    nextAction = 'Complete walk-through and deliver itemized painting quote';
   } else if (lead.stage === 'Quote Sent') {
-    nextAction = 'Run 3-day quote check-in & lock follow-up time block';
+    nextAction = 'Follow up on estimate and schedule next check-in';
   } else if (lead.stage === 'Won') {
-    nextAction = 'Export handoff payload for Chronos OS job scheduling';
+    nextAction = 'Export Chronos OS bridge payload for job handoff';
   }
 
   return {
@@ -46,13 +45,21 @@ export function scoreLead(lead, allLeads = [], reps = []) {
 }
 
 export function recommendRepForLead(lead, reps = [], allLeads = []) {
-  if (!reps.length) return null;
+  if (!Array.isArray(reps) || reps.length === 0) return null;
   const scopeLower = String(lead.scope || '').toLowerCase();
 
   const ranked = reps.map(rep => {
     let points = 50;
     const zoneLower = String(rep.zone || '').toLowerCase();
-    if (zoneLower && (zoneLower.includes(scopeLower) || (scopeLower.includes('ext') && zoneLower.includes('ext')) || (scopeLower.includes('com') && zoneLower.includes('com')))) {
+    if (
+      zoneLower &&
+      (
+        zoneLower.includes(scopeLower) ||
+        (scopeLower.includes('ext') && zoneLower.includes('ext')) ||
+        (scopeLower.includes('com') && zoneLower.includes('com')) ||
+        (scopeLower.includes('cab') && (zoneLower.includes('cab') || zoneLower.includes('trim')))
+      )
+    ) {
       points += 25;
     }
     const activeLoad = allLeads.filter(l => l.repId === rep.id && !['Won', 'Lost'].includes(l.stage)).length;

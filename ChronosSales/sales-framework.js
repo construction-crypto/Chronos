@@ -1,6 +1,3 @@
-// Chronos Sales Management Framework (aligned with Mathur, 2008 - Sales Management)
-// Handles quota tracking, territory balance, funnel velocity, and sales control metrics.
-
 export function computeSalesControlMetrics(leads = [], reps = [], monthlyQuota = 0) {
   const safeLeads = Array.isArray(leads) ? leads : [];
   const safeReps = Array.isArray(reps) ? reps : [];

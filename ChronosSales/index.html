@@ -294,15 +294,15 @@
 
     <main id="view-si" class="flex-1 hidden flex-col overflow-y-auto p-6">
       <div class="max-w-4xl mx-auto w-full space-y-4">
-        <h2 class="text-lg font-semibold">Sales Intelligence (SI) Scoring &amp; Routing Rules</h2>
+        <h2 class="text-lg font-semibold">Sales Intelligence (SI) &amp; Control Rules</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div class="p-4 rounded-xl panel border border-hairline space-y-2">
-            <div class="font-semibold text-indigo-300">Lead &amp; Quote Priority Score (5–99)</div>
-            <p class="text-zinc-400">Combines estimate size, current pipeline stage (Walk-Through Booked / Quote Sent), assigned sales rep, and logged customer touchpoints into Hot (75+), Warm (50–74), or Cold (&lt;50).</p>
+            <div class="font-semibold text-indigo-300">Lead &amp; Quote Priority Score (5-99)</div>
+            <p class="text-zinc-400">Scores leads using quote value, pipeline stage (Walk-Through Booked or Quote Sent), assigned sales rep, and logged customer touchpoints into Hot (75+), Warm (50-74), or Cold (under 50).</p>
           </div>
           <div class="p-4 rounded-xl panel border border-hairline space-y-2">
-            <div class="font-semibold text-emerald-300">Scope &amp; Workload Rep Routing</div>
-            <p class="text-zinc-400">Matches project scope (Interior, Exterior, Cabinet/Trim, Commercial, Prep Heavy) against rep territories while penalizing high active lead counts.</p>
+            <div class="font-semibold text-emerald-300">Territory &amp; Quota Control (Mathur, 2008)</div>
+            <p class="text-zinc-400">Matches project scope (Interior, Exterior, Cabinet/Trim, Commercial, Prep Heavy) against rep territories and tracks monthly quota attainment and win rate in Metrics.</p>
           </div>
         </div>
       </div>
@@ -450,13 +450,36 @@
     }
 
     function emptyState() {
-      return { module: 'chronos-sales-si', parentSuite: 'chronos-os', business: 'Handyman Painting L.L.C', theme: 'dark', selectedDate: getDateKey(), activeView: 'cockpit', stageFilter: 'ALL', repFilter: 'all', timelineRepFilter: 'all', selectedLeadId: '', monthlyQuota: 0, reps: [], leads: [], blocks: {} };
+      return {
+        module: 'chronos-sales-si',
+        parentSuite: 'chronos-os',
+        business: 'Handyman Painting L.L.C',
+        theme: 'dark',
+        selectedDate: getDateKey(),
+        activeView: 'cockpit',
+        stageFilter: 'ALL',
+        repFilter: 'all',
+        timelineRepFilter: 'all',
+        selectedLeadId: '',
+        monthlyQuota: 0,
+        reps: [],
+        leads: [],
+        blocks: {}
+      };
     }
 
     let state = (() => {
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (raw) return { ...emptyState(), ...raw, reps: raw.reps || [], leads: raw.leads || [], blocks: raw.blocks || {} };
+        if (raw) {
+          return {
+            ...emptyState(),
+            ...raw,
+            reps: Array.isArray(raw.reps) ? raw.reps : [],
+            leads: Array.isArray(raw.leads) ? raw.leads : [],
+            blocks: raw.blocks && typeof raw.blocks === 'object' ? raw.blocks : {}
+          };
+        }
       } catch (_) {}
       return emptyState();
     })();
@@ -589,23 +612,14 @@
       }).join('');
     }
 
-        function renderMetricsPanel() {
+    function renderMetricsPanel() {
       const m = computeSalesControlMetrics(state.leads, state.reps, state.monthlyQuota);
       const grid = document.getElementById('metrics-kpi-grid');
       if (!grid) return;
       grid.innerHTML = `
-        <div class="p-4 rounded-xl panel border border-hairline">
-          <div class="text-xs text-zinc-400">Open Pipeline</div>
-          <div class="text-xl font-mono font-semibold text-indigo-400 mt-1">${m.openPipeline.toLocaleString()}</div>
-        </div>
-        <div class="p-4 rounded-xl panel border border-hairline">
-          <div class="text-xs text-zinc-400">Won Revenue (${m.quotaAttainmentPct}% of Quota)</div>
-          <div class="text-xl font-mono font-semibold text-emerald-400 mt-1">${m.wonRevenue.toLocaleString()}</div>
-        </div>
-        <div class="p-4 rounded-xl panel border border-hairline">
-          <div class="text-xs text-zinc-400">Win Rate (Won / Closed)</div>
-          <div class="text-xl font-mono font-semibold text-sky-400 mt-1">${m.winRatePct}%</div>
-        </div>
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Open Pipeline</div><div class="text-xl font-mono font-semibold text-indigo-400 mt-1">$${m.openPipeline.toLocaleString()}</div></div>
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Won Revenue (${m.quotaAttainmentPct}% of Quota)</div><div class="text-xl font-mono font-semibold text-emerald-400 mt-1">$${m.wonRevenue.toLocaleString()}</div></div>
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Win Rate (Won / Closed)</div><div class="text-xl font-mono font-semibold text-sky-400 mt-1">${m.winRatePct}%</div></div>
         <div class="p-4 rounded-xl panel border border-hairline">
           <div class="text-xs text-zinc-400">Monthly Sales Quota</div>
           <div class="flex items-center gap-2 mt-1">
@@ -622,6 +636,7 @@
         });
       }
     }
+
     function switchView(view) {
       state.activeView = view; save();
       ['cockpit', 'si', 'reps', 'metrics'].forEach(v => {
@@ -629,17 +644,14 @@
         el.classList.toggle('hidden', v !== view); el.classList.toggle('flex', v === view);
       });
       if (view === 'reps') {
-        document.getElementById('reps-grid').innerHTML = state.reps.length ? state.reps.map(r => `<div class="p-4 rounded-xl panel border border-hairline"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone || 'Sales Rep')}</div></div>`).join('') : `<div class="p-4 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet.</div>`;
+        const metrics = computeSalesControlMetrics(state.leads, state.reps, state.monthlyQuota);
+        document.getElementById('reps-grid').innerHTML = metrics.repBreakdown.length
+          ? metrics.repBreakdown.map(r => `<div class="p-4 rounded-xl panel border border-hairline space-y-1"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone)}</div><div class="text-[11px] font-mono text-zinc-400 pt-1">Active: ${r.activeCount} ($${r.repPipeline.toLocaleString()}) · Won: $${r.repWonVal.toLocaleString()} (${r.repAttainmentPct}% share)</div></div>`).join('')
+          : `<div class="p-4 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet.</div>`;
       }
-      if (view === 'metrics') { renderMetricsPanel(); }</div></div>
-          <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Won Estimates</div><div class="text-xl font-mono font-semibold text-emerald-400 mt-1">$${won.toLocaleString()}</div></div>
-          <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Active Leads</div><div class="text-xl font-mono font-semibold text-sky-400 mt-1">${state.leads.filter(l => l.stage !== 'Lost').length}</div></div>
-          <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Sales Reps</div><div class="text-xl font-mono font-semibold text-violet-400 mt-1">${state.reps.length}</div></div>
-        `;
-      }
+      if (view === 'metrics') { renderMetricsPanel(); }
     }
 
-    // Multi-format file importer
     let importBatch = { leads: [], reps: [] };
     document.getElementById('btn-open-import-modal').addEventListener('click', () => {
       importBatch = { leads: [], reps: [] };
@@ -818,5 +830,3 @@
   </script>
 </body>
 </html>
-
-
