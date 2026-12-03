@@ -1451,6 +1451,137 @@
 
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
     initGrid(); renderHeader(); renderLeads(); renderInspector(); renderBlocks(); refreshIcons();
+
+    function evaluateContextualAgentSuggestion() {
+      const selLead = getLead(state.selectedLeadId);
+      const today = state.selectedDate || getDateKey();
+      const dueLeads = (state.leads || []).filter(l => !['Won', 'Lost'].includes(l.stage) && l.followUpDate && l.followUpDate <= today);
+      const unassignedOpen = (state.leads || []).filter(l => !['Won', 'Lost'].includes(l.stage) && !l.repId);
+
+      if (selLead && selLead.stage === 'Quote Sent') {
+        return {
+          helpful: true,
+          badge: 'Quote Sent',
+          message: `Follow up on ${selLead.name}'s $${Number(selLead.value || 0).toLocaleString()} quote or set the next check-in date.`,
+          actionLabel: '+3d Follow-Up',
+          onAction: () => {
+            selLead.followUpDate = addDays(today, 3);
+            save(); renderLeads(); renderInspector(); syncFloatingAgent();
+            toast(`Follow-up updated for ${selLead.name}`);
+          }
+        };
+      }
+
+      if (dueLeads.length > 0) {
+        const first = dueLeads[0];
+        return {
+          helpful: true,
+          badge: 'Due',
+          message: `${first.name} (${first.stage}) has a follow-up due ${first.followUpDate}.`,
+          actionLabel: '+3d Follow-Up',
+          onAction: () => {
+            first.followUpDate = addDays(today, 3);
+            save(); renderLeads(); renderInspector(); syncFloatingAgent();
+            toast(`Bumped ${first.name} to ${first.followUpDate}`);
+          }
+        };
+      }
+
+      if (unassignedOpen.length > 0 && (state.reps || []).length > 0) {
+        const target = unassignedOpen[0];
+        const rec = recommendRepForLead(target, state.reps, state.leads);
+        if (rec?.rep) {
+          return {
+            helpful: true,
+            badge: 'Routing',
+            message: `${target.name} is unassigned; ${rec.rep.name} fits ${target.scope || 'this scope'} with ${rec.activeLoad} active lead(s).`,
+            actionLabel: `Assign ${rec.rep.name}`,
+            onAction: () => {
+              target.repId = rec.rep.id;
+              save(); renderLeads(); renderInspector(); syncFloatingAgent();
+              toast(`Assigned ${target.name} to ${rec.rep.name}`);
+            }
+          };
+        }
+      }
+
+      return {
+        helpful: false,
+        badge: state.activeView || 'cockpit',
+        message: selLead
+          ? `Viewing ${selLead.name} (${selLead.stage}). Ready when you need follow-up or rep help.`
+          : 'Watching your active workspace quietly. I will flag a tip when a follow-up or assignment needs attention.',
+        actionLabel: '',
+        onAction: null
+      };
+    }
+
+    function syncFloatingAgent() {
+      const viewBadge = document.getElementById('float-agent-view-badge');
+      const ctxEl = document.getElementById('float-agent-context');
+      const sugEl = document.getElementById('float-agent-suggestion');
+      const actBox = document.getElementById('float-agent-actions');
+      const dot = document.getElementById('float-agent-dot');
+      const hint = document.getElementById('float-agent-hint-label');
+      if (!sugEl) return;
+
+      const selLead = getLead(state.selectedLeadId);
+      const info = evaluateContextualAgentSuggestion();
+
+      if (viewBadge) viewBadge.textContent = state.activeView || 'cockpit';
+      if (ctxEl) {
+        ctxEl.textContent = `View: ${state.activeView || 'cockpit'}${selLead ? ` · Lead: ${selLead.name}` : ''}`;
+      }
+      sugEl.textContent = info.message;
+
+      if (dot) dot.classList.toggle('hidden', !info.helpful);
+      if (hint) {
+        hint.textContent = info.helpful ? 'Tip' : '';
+        hint.classList.toggle('hidden', !info.helpful);
+      }
+
+      if (actBox) {
+        actBox.innerHTML = '';
+        if (info.helpful && info.actionLabel && typeof info.onAction === 'function') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium transition';
+          btn.textContent = info.actionLabel;
+          btn.onclick = info.onAction;
+          actBox.appendChild(btn);
+        }
+        const openTabBtn = document.createElement('button');
+        openTabBtn.type = 'button';
+        openTabBtn.className = 'px-2.5 py-1 rounded-lg subtle-bg hover:bg-zinc-500/20 border border-hairline text-[11px] transition';
+        openTabBtn.textContent = 'Full Agent';
+        openTabBtn.onclick = () => {
+          switchView('agent');
+          document.getElementById('floating-agent-drawer')?.classList.add('hidden');
+        };
+        actBox.appendChild(openTabBtn);
+      }
+    }
+
+    (function bindFloatingAgent() {
+      const toggleBtn = document.getElementById('btn-toggle-float-agent');
+      const closeBtn = document.getElementById('btn-close-float-agent');
+      const drawer = document.getElementById('floating-agent-drawer');
+      if (toggleBtn && drawer) {
+        toggleBtn.addEventListener('click', () => {
+          syncFloatingAgent();
+          drawer.classList.toggle('hidden');
+        });
+      }
+      if (closeBtn && drawer) {
+        closeBtn.addEventListener('click', () => drawer.classList.add('hidden'));
+      }
+      const origSwitchView = switchView;
+      switchView = function(view) {
+        origSwitchView(view);
+        syncFloatingAgent();
+      };
+      setTimeout(syncFloatingAgent, 50);
+    })();
   </script>
   <!-- FLOATING CONTEXT-AWARE SALES AGENT -->
   <div id="floating-agent-root" class="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
@@ -1482,6 +1613,7 @@
   </div>
 </body>
 </html>
+
 
 
 
