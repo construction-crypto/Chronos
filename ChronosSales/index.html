@@ -125,6 +125,10 @@
           <i data-lucide="users" class="w-4 h-4"></i>
           <span class="text-[9px] font-medium">Sales Reps</span>
         </button>
+                <button data-view="tools" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Tools</span>
+        </button>
         <button data-view="metrics" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
           <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
           <span class="text-[9px] font-medium">Metrics</span>
@@ -322,6 +326,35 @@
           </form>
         </div>
         <div id="reps-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </main>
+
+    <main id="view-tools" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-6xl mx-auto w-full space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold">Sales Execution Tools (1–10)</h2>
+            <p class="text-xs text-zinc-400">Interactive controls for follow-ups, forecasting, territories, prep checklists, channels, losses, commissions, revisions, referrals, and seasonality.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="text-zinc-400">Prep Scope:</label>
+            <select id="tools-scope-select" class="h-8 px-2.5 rounded-lg panel border border-hairline text-zinc-200 outline-none">
+              <option value="Interior" class="bg-zinc-900">Interior</option>
+              <option value="Exterior" class="bg-zinc-900">Exterior</option>
+              <option value="Cabinet/Trim" class="bg-zinc-900">Cabinet/Trim</option>
+              <option value="Commercial" class="bg-zinc-900">Commercial</option>
+              <option value="Prep Heavy" class="bg-zinc-900">Prep Heavy</option>
+            </select>
+            <label class="text-zinc-400 ml-2">Season Month:</label>
+            <select id="tools-month-select" class="h-8 px-2.5 rounded-lg panel border border-hairline text-zinc-200 outline-none">
+              <option value="0" class="bg-zinc-900">Jan</option><option value="1" class="bg-zinc-900">Feb</option><option value="2" class="bg-zinc-900">Mar</option>
+              <option value="3" class="bg-zinc-900">Apr</option><option value="4" class="bg-zinc-900">May</option><option value="5" class="bg-zinc-900">Jun</option>
+              <option value="6" class="bg-zinc-900">Jul</option><option value="7" class="bg-zinc-900">Aug</option><option value="8" class="bg-zinc-900">Sep</option>
+              <option value="9" class="bg-zinc-900">Oct</option><option value="10" class="bg-zinc-900">Nov</option><option value="11" class="bg-zinc-900">Dec</option>
+            </select>
+          </div>
+        </div>
+        <div id="tools-workspace-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
     </main>
 
@@ -658,6 +691,204 @@
         metricsGrid.appendChild(extra);
       }
     }
+        function renderToolsWorkspace() {
+      const grid = document.getElementById('tools-workspace-grid');
+      if (!grid) return;
+
+      const scopeSel = document.getElementById('tools-scope-select');
+      const monthSel = document.getElementById('tools-month-select');
+      const activeLead = getLead(state.selectedLeadId);
+      if (scopeSel && activeLead?.scope && !scopeSel.dataset.userPicked) {
+        scopeSel.value = activeLead.scope;
+      }
+      if (monthSel && !monthSel.dataset.userPicked) {
+        monthSel.value = String(new Date().getMonth());
+      }
+
+      const selectedScope = scopeSel ? scopeSel.value : 'Interior';
+      const selectedMonth = monthSel ? Number(monthSel.value) : new Date().getMonth();
+
+      const cadence = analyzeFollowUpCadence(state.leads, state.selectedDate);
+      const forecast = calculatePipelineForecast(state.leads, state.monthlyQuota);
+      const workload = balanceTerritoryWorkload(state.leads, state.reps, state.blocks);
+      const checklist = getWalkthroughChecklist(selectedScope);
+      const channels = summarizeChannelActivity(state.leads);
+      const lost = analyzeLostOpportunities(state.leads);
+      const commissions = estimateRepCommissions(state.leads, state.reps);
+      const tags = flagRepeatAndReferrals(state.leads);
+      const season = getSeasonalPaintingPlan(selectedMonth);
+
+      const lostLeads = state.leads.filter(l => l.stage === 'Lost');
+      const quoteLeads = state.leads.filter(l => l.stage !== 'Lost');
+
+      grid.innerHTML = `
+        <!-- #1 Follow-Up Cadence -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2.5 text-xs">
+          <div class="font-semibold text-indigo-300">#1 Quote Aging &amp; Follow-Up Cadence</div>
+          <div class="max-h-36 overflow-y-auto space-y-1.5">
+            ${cadence.length ? cadence.map(c => `
+              <div class="flex items-center justify-between gap-2 p-2 rounded subtle-bg border border-hairline">
+                <div class="min-w-0">
+                  <div class="font-medium truncate">${escapeHtml(c.name)} <span class="text-zinc-400">(${escapeHtml(c.stage)})</span></div>
+                  <div class="text-[10px] font-mono ${c.urgency === 'Overdue' ? 'text-rose-400' : c.urgency === 'Due Today' ? 'text-amber-300' : 'text-zinc-400'}">${escapeHtml(c.urgency)} · Due ${escapeHtml(c.followUpDate || '-')}</div>
+                </div>
+                <button data-bump-lead="${escapeHtml(c.leadId)}" data-next-date="${escapeHtml(c.suggestedNextDate)}" class="btn-bump-followup px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] shrink-0">+3d</button>
+              </div>
+            `).join('') : '<div class="text-zinc-400">No active quotes yet.</div>'}
+          </div>
+        </div>
+
+        <!-- #2 Sales Forecast -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-sky-300">#2 Sales Forecast &amp; Funnel</div>
+          <div class="font-mono text-zinc-200">Won: ${forecast.wonValue.toLocaleString()} · Weighted Open: ${forecast.weightedPipeline.toLocaleString()} · Projected: ${forecast.projectedTotal.toLocaleString()}</div>
+          <div class="text-[11px] font-mono text-zinc-400">Quota Gap After Forecast: ${forecast.quotaGapAfterForecast.toLocaleString()}</div>
+          <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px] font-mono">
+            ${forecast.funnel.map(f => `<div class="p-1.5 rounded subtle-bg border border-hairline">${escapeHtml(f.stage)} (${f.probabilityPct}%): ${f.weightedValue.toLocaleString()}</div>`).join('')}
+          </div>
+        </div>
+
+        <!-- #3 Territory & Workload -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-emerald-300">#3 Territory &amp; Workload Balancer</div>
+          ${workload.length ? workload.map(w => `
+            <div class="flex items-center justify-between p-2 rounded subtle-bg border border-hairline font-mono text-[11px]">
+              <span>${escapeHtml(w.name)} (${escapeHtml(w.zone)})</span>
+              <span>${w.activeLeadsCount} leads · ${w.scheduledHours}h · <strong>${escapeHtml(w.loadStatus)}</strong></span>
+            </div>
+          `).join('') : '<div class="text-zinc-400">Add sales reps in Sales Reps tab to balance workload.</div>'}
+        </div>
+
+        <!-- #4 Walk-Through Prep Checklist -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-amber-300">#4 Walk-Through Prep (${escapeHtml(selectedScope)})</div>
+          <div class="space-y-1.5">
+            ${checklist.map((item, idx) => `
+              <label class="flex items-center gap-2 p-1.5 rounded subtle-bg border border-hairline cursor-pointer">
+                <input type="checkbox" class="rounded accent-indigo-500" />
+                <span>${idx + 1}. ${escapeHtml(item)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- #5 Channel Activity -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-violet-300">#5 Channel Response Monitor</div>
+          <div class="grid grid-cols-2 gap-2 font-mono text-[11px]">
+            ${channels.map(ch => `
+              <div class="p-2 rounded subtle-bg border border-hairline">
+                <div class="font-semibold text-zinc-200">${escapeHtml(ch.channel)}</div>
+                <div class="text-zinc-400">Leads: ${ch.totalLeads} · Reply Needed: ${ch.awaitingReplyCount}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- #6 Loss Reason Analyzer -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-rose-300">#6 Loss Reason Analyzer</div>
+          <div class="flex gap-1.5">
+            <select id="loss-lead-select" class="flex-1 h-8 px-2 rounded subtle-bg border border-hairline text-zinc-200 outline-none">
+              ${lostLeads.length ? lostLeads.map(l => `<option value="${escapeHtml(l.id)}" class="bg-zinc-900">${escapeHtml(l.name)} (${Number(l.value || 0).toLocaleString()})</option>`).join('') : '<option value="" class="bg-zinc-900">No Lost leads</option>'}
+            </select>
+            <select id="loss-reason-select" class="h-8 px-2 rounded subtle-bg border border-hairline text-zinc-200 outline-none">
+              <option value="Price / Budget" class="bg-zinc-900">Price / Budget</option>
+              <option value="Timing / Schedule" class="bg-zinc-900">Timing / Schedule</option>
+              <option value="Competitor" class="bg-zinc-900">Competitor</option>
+              <option value="Scope Changed" class="bg-zinc-900">Scope Changed</option>
+              <option value="No Response" class="bg-zinc-900">No Response</option>
+            </select>
+            <button id="btn-save-loss-reason" type="button" class="px-2.5 h-8 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px]">Tag</button>
+          </div>
+          <div class="font-mono text-[11px] text-zinc-400">Total Lost: ${lost.totalLostCount} (${lost.totalLostValue.toLocaleString()})</div>
+        </div>
+
+        <!-- #7 Commission Estimator -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-emerald-300">#7 Commission &amp; Incentive Estimator (8% base / +2% at 3+ wins)</div>
+          ${commissions.length ? commissions.map(c => `
+            <div class="flex justify-between p-2 rounded subtle-bg border border-hairline font-mono text-[11px]">
+              <span>${escapeHtml(c.name)} (${c.wonJobs} won · ${c.effectiveRatePct}%)</span>
+              <span class="text-emerald-400">${c.estimatedCommission.toLocaleString()}</span>
+            </div>
+          `).join('') : '<div class="text-zinc-400">Add sales reps to calculate commissions.</div>'}
+        </div>
+
+        <!-- #8 Quote Revision Log -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-indigo-300">#8 Quote Revision &amp; Change-Order Log</div>
+          <div class="flex gap-1.5">
+            <select id="rev-lead-select" class="flex-1 h-8 px-2 rounded subtle-bg border border-hairline text-zinc-200 outline-none">
+              ${quoteLeads.length ? quoteLeads.map(l => `<option value="${escapeHtml(l.id)}" class="bg-zinc-900">${escapeHtml(l.name)} (${Number(l.value || 0).toLocaleString()})</option>`).join('') : '<option value="" class="bg-zinc-900">No active leads</option>'}
+            </select>
+            <input id="rev-new-val" type="number" min="0" step="50" placeholder="New $" class="w-24 h-8 px-2 rounded subtle-bg border border-hairline font-mono outline-none" />
+            <input id="rev-note" type="text" placeholder="Note" class="w-28 h-8 px-2 rounded subtle-bg border border-hairline outline-none" />
+            <button id="btn-log-revision" type="button" class="px-2.5 h-8 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[11px]">Revise</button>
+          </div>
+          <div id="rev-history-box" class="text-[11px] font-mono text-zinc-400">
+            ${activeLead?.revisions?.length ? activeLead.revisions.map(r => `v${r.version} (${escapeHtml(r.date)}): ${r.previousValue.toLocaleString()} -> ${r.newValue.toLocaleString()} (${escapeHtml(r.note)})`).join(' · ') : 'Select or revise a quote to track versions.'}
+          </div>
+        </div>
+
+        <!-- #9 Repeat & Referral Tracker -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-sky-300">#9 Repeat &amp; Referral Tracker</div>
+          <div class="max-h-28 overflow-y-auto space-y-1 font-mono text-[11px]">
+            ${tags.length ? tags.map(t => `<div class="flex justify-between p-1.5 rounded subtle-bg border border-hairline"><span>${escapeHtml(t.name)}</span><span class="text-indigo-300">${escapeHtml(t.tag)}</span></div>`).join('') : '<div class="text-zinc-400">No leads logged yet.</div>'}
+          </div>
+        </div>
+
+        <!-- #10 Seasonal Planner -->
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-amber-300">#10 Seasonal Demand &amp; Capacity Planner</div>
+          <div class="font-semibold text-zinc-200">${escapeHtml(season.season)}</div>
+          <ul class="list-disc pl-4 text-zinc-300 space-y-0.5">${season.focus.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+          <div class="text-[11px] text-zinc-400">${escapeHtml(season.pacingNote)}</div>
+        </div>
+      `;
+
+      grid.querySelectorAll('.btn-bump-followup').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lead = getLead(btn.dataset.bumpLead);
+          if (!lead) return;
+          lead.followUpDate = btn.dataset.nextDate;
+          save(); renderLeads(); renderInspector(); renderToolsWorkspace();
+          toast(`Follow-up updated to ${lead.followUpDate}`);
+        });
+      });
+
+      const saveLossBtn = document.getElementById('btn-save-loss-reason');
+      if (saveLossBtn) {
+        saveLossBtn.addEventListener('click', () => {
+          const lead = getLead(document.getElementById('loss-lead-select')?.value);
+          if (!lead) return;
+          lead.lossReason = document.getElementById('loss-reason-select')?.value || '';
+          save(); renderToolsWorkspace();
+          toast(`Tagged loss reason for ${lead.name}`);
+        });
+      }
+
+      const logRevBtn = document.getElementById('btn-log-revision');
+      if (logRevBtn) {
+        logRevBtn.addEventListener('click', () => {
+          const lead = getLead(document.getElementById('rev-lead-select')?.value);
+          const nextVal = Number(document.getElementById('rev-new-val')?.value || 0);
+          const note = document.getElementById('rev-note')?.value.trim() || '';
+          if (!lead) return;
+          recordQuoteRevision(lead, nextVal, note);
+          save(); renderLeads(); renderInspector(); renderToolsWorkspace();
+          toast(`Logged revision for ${lead.name}`);
+        });
+      }
+
+      if (scopeSel) {
+        scopeSel.onchange = () => { scopeSel.dataset.userPicked = '1'; renderToolsWorkspace(); };
+      }
+      if (monthSel) {
+        monthSel.onchange = () => { monthSel.dataset.userPicked = '1'; renderToolsWorkspace(); };
+      }
+    }
     function renderMetricsPanel() {
       const m = computeSalesControlMetrics(state.leads, state.reps, state.monthlyQuota);
       const grid = document.getElementById('metrics-kpi-grid');
@@ -685,7 +916,7 @@
 
     function switchView(view) {
       state.activeView = view; save();
-      ['cockpit', 'si', 'reps', 'metrics'].forEach(v => {
+      ['cockpit', 'si', 'reps', 'tools', 'metrics'].forEach(v => {
         const el = document.getElementById(`view-${v}`);
         el.classList.toggle('hidden', v !== view); el.classList.toggle('flex', v === view);
       });
@@ -695,7 +926,7 @@
           ? metrics.repBreakdown.map(r => `<div class="p-4 rounded-xl panel border border-hairline space-y-1"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone)}</div><div class="text-[11px] font-mono text-zinc-400 pt-1">Active: ${r.activeCount} ($${r.repPipeline.toLocaleString()}) · Won: $${r.repWonVal.toLocaleString()} (${r.repAttainmentPct}% share)</div></div>`).join('')
           : `<div class="p-4 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet.</div>`;
       }
-      if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
+      if (view === 'tools') { renderToolsWorkspace(); } if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
     }
 
     let importBatch = { leads: [], reps: [] };
@@ -876,4 +1107,5 @@
   </script>
 </body>
 </html>
+
 
