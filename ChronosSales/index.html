@@ -117,6 +117,14 @@
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span class="text-[9px] font-medium">Pipeline</span>
         </button>
+        <button data-view="followups" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Follow-Ups</span>
+        </button>
+        <button data-view="forecast" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
+          <i data-lucide="trending-up" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Forecast</span>
+        </button>
         <button data-view="si" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
           <i data-lucide="cpu" class="w-4 h-4"></i>
           <span class="text-[9px] font-medium">SI Rules</span>
@@ -309,6 +317,26 @@
             <p class="text-zinc-400">Matches project scope (Interior, Exterior, Cabinet/Trim, Commercial, Prep Heavy) against rep territories and tracks monthly quota attainment and win rate in Metrics.</p>
           </div>
         </div>
+      </div>
+    </main>
+
+    <main id="view-followups" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-6xl mx-auto w-full space-y-5">
+        <div>
+          <h2 class="text-lg font-semibold">Follow-Ups &amp; Channel Inbox</h2>
+          <p class="text-xs text-zinc-400">Dedicated workspace for #1 Quote Follow-Up Cadence and #5 Channel Response Monitor.</p>
+        </div>
+        <div id="followups-workspace-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </main>
+
+    <main id="view-forecast" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-6xl mx-auto w-full space-y-5">
+        <div>
+          <h2 class="text-lg font-semibold">Forecast, Territories &amp; Seasonality</h2>
+          <p class="text-xs text-zinc-400">Dedicated workspace for #2 Sales Forecast, #3 Territory &amp; Workload Balancer, and #10 Seasonal Planner.</p>
+        </div>
+        <div id="forecast-workspace-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
     </main>
 
@@ -691,7 +719,89 @@
         metricsGrid.appendChild(extra);
       }
     }
-        function renderToolsWorkspace() {
+            function renderFollowUpsSection() {
+      const box = document.getElementById('followups-workspace-grid');
+      if (!box) return;
+      const cadence = analyzeFollowUpCadence(state.leads, state.selectedDate);
+      const channels = summarizeChannelActivity(state.leads);
+
+      box.innerHTML = `
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2.5 text-xs">
+          <div class="font-semibold text-indigo-300">#1 Quote Aging &amp; Follow-Up Cadence</div>
+          <div class="max-h-80 overflow-y-auto space-y-1.5">
+            ${cadence.length ? cadence.map(c => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded subtle-bg border border-hairline">
+                <div class="min-w-0">
+                  <div class="font-medium truncate">${escapeHtml(c.name)} <span class="text-zinc-400">(${escapeHtml(c.stage)})</span></div>
+                  <div class="text-[10px] font-mono ${c.urgency === 'Overdue' ? 'text-rose-400' : c.urgency === 'Due Today' ? 'text-amber-300' : 'text-zinc-400'}">${escapeHtml(c.urgency)} · Due ${escapeHtml(c.followUpDate || '-')} · ${Number(c.value || 0).toLocaleString()}</div>
+                </div>
+                <button data-bump-lead="${escapeHtml(c.leadId)}" data-next-date="${escapeHtml(c.suggestedNextDate)}" class="btn-bump-followup px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] shrink-0">+3d</button>
+              </div>
+            `).join('') : '<div class="text-zinc-400">No active quotes yet.</div>'}
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2.5 text-xs">
+          <div class="font-semibold text-violet-300">#5 Channel Response &amp; Inquiry Monitor</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+            ${channels.map(ch => `
+              <div class="p-3 rounded subtle-bg border border-hairline space-y-1">
+                <div class="font-semibold text-zinc-200">${escapeHtml(ch.channel)}</div>
+                <div class="text-zinc-400">Total Leads: ${ch.totalLeads}</div>
+                <div class="text-amber-300">Awaiting Reply: ${ch.awaitingReplyCount}</div>
+                <div class="text-emerald-400">Pipeline: ${Number(ch.pipelineValue || 0).toLocaleString()}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      box.querySelectorAll('.btn-bump-followup').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lead = getLead(btn.dataset.bumpLead);
+          if (!lead) return;
+          lead.followUpDate = btn.dataset.nextDate;
+          save(); renderLeads(); renderInspector(); renderFollowUpsSection();
+          toast(`Follow-up updated to ${lead.followUpDate}`);
+        });
+      });
+    }
+
+    function renderForecastSection() {
+      const box = document.getElementById('forecast-workspace-grid');
+      if (!box) return;
+      const forecast = calculatePipelineForecast(state.leads, state.monthlyQuota);
+      const workload = balanceTerritoryWorkload(state.leads, state.reps, state.blocks);
+      const season = getSeasonalPaintingPlan(new Date().getMonth());
+
+      box.innerHTML = `
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2.5 text-xs">
+          <div class="font-semibold text-sky-300">#2 Sales Forecast &amp; Funnel</div>
+          <div class="font-mono text-zinc-200">Won: ${forecast.wonValue.toLocaleString()} · Weighted Open: ${forecast.weightedPipeline.toLocaleString()} · Projected: ${forecast.projectedTotal.toLocaleString()}</div>
+          <div class="text-[11px] font-mono text-zinc-400">Quota Gap After Forecast: ${forecast.quotaGapAfterForecast.toLocaleString()}</div>
+          <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px] font-mono">
+            ${forecast.funnel.map(f => `<div class="p-2 rounded subtle-bg border border-hairline">${escapeHtml(f.stage)} (${f.probabilityPct}%): ${f.weightedValue.toLocaleString()}</div>`).join('')}
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl panel border border-hairline space-y-2.5 text-xs">
+          <div class="font-semibold text-emerald-300">#3 Territory &amp; Workload Balancer</div>
+          ${workload.length ? workload.map(w => `
+            <div class="flex items-center justify-between p-2 rounded subtle-bg border border-hairline font-mono text-[11px]">
+              <span>${escapeHtml(w.name)} (${escapeHtml(w.zone)})</span>
+              <span>${w.activeLeadsCount} leads · ${w.scheduledHours}h · <strong>${escapeHtml(w.loadStatus)}</strong></span>
+            </div>
+          `).join('') : '<div class="text-zinc-400">Add sales reps in Sales Reps tab to balance workload.</div>'}
+        </div>
+
+        <div class="lg:col-span-2 p-4 rounded-xl panel border border-hairline space-y-2 text-xs">
+          <div class="font-semibold text-amber-300">#10 Seasonal Demand &amp; Capacity Planner — ${escapeHtml(season.season)}</div>
+          <ul class="list-disc pl-4 text-zinc-300 space-y-0.5">${season.focus.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+          <div class="text-[11px] text-zinc-400">${escapeHtml(season.pacingNote)}</div>
+        </div>
+      `;
+    }
+    function renderToolsWorkspace() {
       const grid = document.getElementById('tools-workspace-grid');
       if (!grid) return;
 
@@ -916,7 +1026,7 @@
 
     function switchView(view) {
       state.activeView = view; save();
-      ['cockpit', 'si', 'reps', 'tools', 'metrics'].forEach(v => {
+      ['cockpit', 'followups', 'forecast', 'si', 'reps', 'tools', 'metrics'].forEach(v => {
         const el = document.getElementById(`view-${v}`);
         el.classList.toggle('hidden', v !== view); el.classList.toggle('flex', v === view);
       });
@@ -926,7 +1036,7 @@
           ? metrics.repBreakdown.map(r => `<div class="p-4 rounded-xl panel border border-hairline space-y-1"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone)}</div><div class="text-[11px] font-mono text-zinc-400 pt-1">Active: ${r.activeCount} ($${r.repPipeline.toLocaleString()}) · Won: $${r.repWonVal.toLocaleString()} (${r.repAttainmentPct}% share)</div></div>`).join('')
           : `<div class="p-4 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet.</div>`;
       }
-      if (view === 'tools') { renderToolsWorkspace(); } if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
+      if (view === 'followups') { renderFollowUpsSection(); } if (view === 'forecast') { renderForecastSection(); } if (view === 'tools') { renderToolsWorkspace(); } if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
     }
 
     let importBatch = { leads: [], reps: [] };
@@ -1107,5 +1217,6 @@
   </script>
 </body>
 </html>
+
 
 
