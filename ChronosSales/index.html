@@ -125,6 +125,10 @@
           <i data-lucide="trending-up" class="w-4 h-4"></i>
           <span class="text-[9px] font-medium">Forecast</span>
         </button>
+                <button data-view="agent" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Agent</span>
+        </button>
         <button data-view="si" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition">
           <i data-lucide="cpu" class="w-4 h-4"></i>
           <span class="text-[9px] font-medium">SI Rules</span>
@@ -304,6 +308,49 @@
       </aside>
     </main>
 
+    <main id="view-agent" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-6xl mx-auto w-full space-y-5">
+        <div>
+          <h2 class="text-lg font-semibold">Sales Management Intelligence Agent</h2>
+          <p class="text-xs text-zinc-400">Operational sales coaching, daily briefings, reply drafts, and playbook training for Handyman Painting L.L.C.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Daily Briefing & Ask Agent -->
+          <div class="p-4 rounded-xl panel border border-hairline space-y-3 text-xs">
+            <div class="font-semibold text-indigo-300">Daily Sales Briefing &amp; Advisor</div>
+            <div id="agent-briefing-box" class="p-3 rounded-lg subtle-bg border border-hairline space-y-2"></div>
+            <div class="flex gap-2">
+              <input id="agent-query-input" type="text" placeholder="Ask about follow-ups, rep workload, or quota..." class="flex-1 h-9 px-3 rounded-lg subtle-bg border border-hairline outline-none text-xs" />
+              <button id="btn-ask-agent" type="button" class="px-3.5 h-9 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">Ask</button>
+            </div>
+            <pre id="agent-answer-box" class="p-3 rounded-lg subtle-bg border border-hairline font-mono text-[11px] whitespace-pre-wrap text-zinc-200"></pre>
+          </div>
+
+          <!-- Selected Lead Coaching & Draft Reply -->
+          <div class="p-4 rounded-xl panel border border-hairline space-y-3 text-xs">
+            <div class="font-semibold text-emerald-300">Lead Coaching &amp; Draft Response</div>
+            <div id="agent-coaching-headline" class="font-semibold text-zinc-100"></div>
+            <p id="agent-coaching-advice" class="text-zinc-400 leading-relaxed"></p>
+            <textarea id="agent-draft-text" rows="3" class="w-full p-2.5 rounded-lg subtle-bg border border-hairline text-xs outline-none"></textarea>
+            <div class="flex gap-2">
+              <button id="btn-copy-agent-draft" type="button" class="px-3 py-1.5 rounded-lg subtle-bg hover:bg-zinc-500/20 border border-hairline text-xs">Copy Draft</button>
+              <button id="btn-log-agent-draft" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">Log to Selected Lead</button>
+            </div>
+          </div>
+
+          <!-- Agent Training / Playbook Memory -->
+          <div class="lg:col-span-2 p-4 rounded-xl panel border border-hairline space-y-3 text-xs">
+            <div class="font-semibold text-violet-300">Train Agent Playbook &amp; Learned Rules</div>
+            <div class="flex gap-2">
+              <input id="agent-train-input" type="text" placeholder="Add a sales rule or lesson (e.g., 'Always confirm cabinet door count before quoting')" class="flex-1 h-9 px-3 rounded-lg subtle-bg border border-hairline outline-none text-xs" />
+              <button id="btn-train-agent" type="button" class="px-3.5 h-9 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium">+ Teach Rule</button>
+            </div>
+            <div id="agent-rules-list" class="space-y-1.5 text-[11px] text-zinc-300"></div>
+          </div>
+        </div>
+      </div>
+    </main>
     <main id="view-si" class="flex-1 hidden flex-col overflow-y-auto p-6">
       <div class="max-w-4xl mx-auto w-full space-y-4">
         <h2 class="text-lg font-semibold">Sales Intelligence (SI) &amp; Control Rules</h2>
@@ -483,6 +530,7 @@
   <script type="module">
         import { scoreLead, recommendRepForLead, estimateQuoteBreakdown } from './si-engine.js';
     import { computeSalesControlMetrics } from './sales-framework.js';
+    import { createDefaultAgentMemory, buildDailySalesBriefing, generateLeadCoaching, answerSalesManagerQuery } from './sales-agent.js';
     import { analyzeFollowUpCadence } from './tools/01-follow-up-cadence.js';
     import { calculatePipelineForecast } from './tools/02-sales-forecast.js';
     import { balanceTerritoryWorkload } from './tools/03-territory-balancer.js';
@@ -999,6 +1047,64 @@
         monthSel.onchange = () => { monthSel.dataset.userPicked = '1'; renderToolsWorkspace(); };
       }
     }
+        state.agentMemory ||= createDefaultAgentMemory();
+
+    function renderAgentWorkspace() {
+      const briefingBox = document.getElementById('agent-briefing-box');
+      const answerBox = document.getElementById('agent-answer-box');
+      const headEl = document.getElementById('agent-coaching-headline');
+      const advEl = document.getElementById('agent-coaching-advice');
+      const draftEl = document.getElementById('agent-draft-text');
+      const rulesEl = document.getElementById('agent-rules-list');
+      if (!briefingBox) return;
+
+      const b = buildDailySalesBriefing(state);
+      briefingBox.innerHTML = `
+        <div class="font-mono text-[11px] text-indigo-300">${escapeHtml(b.summary)}</div>
+        <ul class="list-disc pl-4 space-y-1 text-zinc-200">${b.priorities.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>
+      `;
+
+      const sel = getLead(state.selectedLeadId);
+      const coach = generateLeadCoaching(sel, state.leads, state.reps, state.agentMemory);
+      headEl.textContent = coach.headline;
+      advEl.textContent = coach.advice;
+      if (!draftEl.dataset.dirty) draftEl.value = coach.draftMessage;
+
+      if (!answerBox.textContent.trim()) {
+        answerBox.textContent = answerSalesManagerQuery('', state, state.agentMemory);
+      }
+
+      const allRules = [...(state.agentMemory.playbookRules || []), ...(state.agentMemory.learnedExamples || [])];
+      rulesEl.innerHTML = allRules.map((r, i) => `<div class="p-2 rounded subtle-bg border border-hairline font-mono">${i + 1}. ${escapeHtml(r)}</div>`).join('');
+
+      document.getElementById('btn-ask-agent').onclick = () => {
+        const q = document.getElementById('agent-query-input')?.value || '';
+        answerBox.textContent = answerSalesManagerQuery(q, state, state.agentMemory);
+      };
+
+      document.getElementById('btn-copy-agent-draft').onclick = () => {
+        try { navigator.clipboard?.writeText(draftEl.value); } catch (_) {}
+        toast('Copied draft message');
+      };
+
+      document.getElementById('btn-log-agent-draft').onclick = () => {
+        if (!sel) { toast('Select a lead first'); return; }
+        (sel.messages ||= []).push({ channel: 'Agent Draft', time: 'Just now', text: draftEl.value });
+        draftEl.dataset.dirty = '';
+        save(); renderInspector(); toast(`Logged draft to ${sel.name}`);
+      };
+
+      document.getElementById('btn-train-agent').onclick = () => {
+        const inp = document.getElementById('agent-train-input');
+        const txt = inp?.value.trim();
+        if (!txt) return;
+        state.agentMemory.learnedExamples.push(txt);
+        inp.value = ''; draftEl.dataset.dirty = '';
+        save(); renderAgentWorkspace(); toast('Saved new rule to Sales Agent');
+      };
+
+      draftEl.oninput = () => { draftEl.dataset.dirty = '1'; };
+    }
     function renderMetricsPanel() {
       const m = computeSalesControlMetrics(state.leads, state.reps, state.monthlyQuota);
       const grid = document.getElementById('metrics-kpi-grid');
@@ -1026,7 +1132,7 @@
 
     function switchView(view) {
       state.activeView = view; save();
-      ['cockpit', 'followups', 'forecast', 'si', 'reps', 'tools', 'metrics'].forEach(v => {
+      ['cockpit', 'followups', 'forecast', 'agent', 'si', 'reps', 'tools', 'metrics'].forEach(v => {
         const el = document.getElementById(`view-${v}`);
         el.classList.toggle('hidden', v !== view); el.classList.toggle('flex', v === view);
       });
@@ -1036,7 +1142,7 @@
           ? metrics.repBreakdown.map(r => `<div class="p-4 rounded-xl panel border border-hairline space-y-1"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone)}</div><div class="text-[11px] font-mono text-zinc-400 pt-1">Active: ${r.activeCount} ($${r.repPipeline.toLocaleString()}) · Won: $${r.repWonVal.toLocaleString()} (${r.repAttainmentPct}% share)</div></div>`).join('')
           : `<div class="p-4 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet.</div>`;
       }
-      if (view === 'followups') { renderFollowUpsSection(); } if (view === 'forecast') { renderForecastSection(); } if (view === 'tools') { renderToolsWorkspace(); } if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
+      if (view === 'followups') { renderFollowUpsSection(); } if (view === 'forecast') { renderForecastSection(); } if (view === 'agent') { renderAgentWorkspace(); } if (view === 'tools') { renderToolsWorkspace(); } if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
     }
 
     let importBatch = { leads: [], reps: [] };
@@ -1217,6 +1323,7 @@
   </script>
 </body>
 </html>
+
 
 
 
