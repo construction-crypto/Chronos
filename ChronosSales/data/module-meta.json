@@ -1,0 +1,6 @@
+{
+  "module": "chronos-sales",
+  "parentSuite": "chronos-os",
+  "business": "Handyman Painting L.L.C",
+  "notes": "Seed schema for future Chronos OS integration"
+}

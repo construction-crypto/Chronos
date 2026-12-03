@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronos Sales — Sales Management & Pipeline (Handyman Painting L.L.C)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-app: #F8FAFC;
+      --bg-panel: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-subtle: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #94A3B8;
+    }
+
+    html.dark {
+      --bg-app: #09090B;
+      --bg-panel: #111216;
+      --bg-subtle: #181920;
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-primary: #F4F4F5;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .panel { background-color: var(--bg-panel); border-color: var(--border-subtle); }
+    .subtle-bg { background-color: var(--bg-subtle); }
+    .border-hairline { border-color: var(--border-subtle); }
+    .border-hairline-strong { border-color: var(--border-strong); }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.25); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(113, 113, 122, 0.45); }
+
+    .time-block { transition: box-shadow 0.15s ease; }
+    .time-block:hover { z-index: 25 !important; box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.35); }
+    .time-block.dragging { opacity: 0.92; z-index: 40 !important; box-shadow: 0 16px 32px -6px rgba(99, 102, 241, 0.45); cursor: grabbing !important; transition: none !important; }
+
+    .resize-handle {
+      height: 8px;
+      cursor: ns-resize;
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .resize-handle::after {
+      content: ''; width: 24px; height: 2px; border-radius: 2px;
+      background: currentColor; opacity: 0; transition: opacity 0.15s;
+    }
+    .time-block:hover .resize-handle::after { opacity: 0.6; }
+
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    .live-dot { animation: pulse-glow 2s infinite ease-in-out; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col text-sm antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- TOP COMMAND HEADER -->
+  <header class="h-14 border-b border-hairline panel flex items-center justify-between px-4 shrink-0 z-30">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <i data-lucide="trending-up" class="w-4 h-4 text-white"></i>
+        </div>
+        <span class="font-semibold tracking-tight text-base">Chronos<span class="text-indigo-500 font-mono text-xs ml-1 px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20">SALES</span></span>
+      </div>
+
+      <div class="h-4 w-[1px] bg-zinc-500/20"></div>
+
+      <div class="flex items-center gap-1.5 subtle-bg px-2.5 py-1 rounded-lg border border-hairline text-xs">
+        <i data-lucide="paintbrush" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i>
+        <span class="font-medium truncate max-w-[190px]">Handyman Painting L.L.C</span>
+      </div>
+
+      <div class="h-4 w-[1px] bg-zinc-500/20"></div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btn-prev-day" class="p-1.5 rounded-md hover:bg-zinc-500/10 text-zinc-400 hover:text-zinc-100 transition" title="Previous Day">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-today" class="px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-500/10 hover:bg-zinc-500/20 border border-hairline transition">Today</button>
+        <button id="btn-next-day" class="p-1.5 rounded-md hover:bg-zinc-500/10 text-zinc-400 hover:text-zinc-100 transition" title="Next Day">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+        <div class="ml-1 flex items-center gap-2">
+          <h1 id="header-date-label" class="font-semibold text-sm tracking-tight"></h1>
+          <input type="date" id="date-picker-hidden" class="opacity-0 w-0 h-0 absolute pointer-events-none" />
+          <button id="btn-open-calendar" class="p-1 rounded hover:bg-zinc-500/10 text-zinc-400" title="Jump to Date">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex-1 max-w-xl mx-4">
+      <div class="relative group">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="quick-capture-input" type="text" autocomplete="off" placeholder="Quick add lead or block: 'Walkthrough @10:30 60m' or Ctrl+K" class="w-full h-9 pl-9 pr-20 rounded-lg subtle-bg border border-hairline focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/20 outline-none text-xs placeholder:text-zinc-500 transition" />
+        <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <button id="btn-cmd-palette" class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-zinc-500/15 text-zinc-400 hover:text-zinc-200 border border-hairline transition">Ctrl+K</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button id="btn-open-import-modal" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-xs font-medium flex items-center gap-1.5 transition" title="Upload Sales Data Files">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Files
+      </button>
+
+      <div class="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-lg subtle-bg border border-hairline" title="Scheduled Sales Hours Today">
+        <i data-lucide="clock" class="w-3.5 h-3.5 text-zinc-400"></i>
+        <span id="capacity-label" class="font-mono text-xs text-zinc-300">0.0h / 8h</span>
+        <div class="w-14 h-1.5 bg-zinc-500/20 rounded-full overflow-hidden">
+          <div id="capacity-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <button id="btn-theme-toggle" class="p-2 rounded-lg hover:bg-zinc-500/10 text-zinc-400 hover:text-zinc-100 border border-transparent hover:border-hairline transition" title="Toggle Theme">
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE BODY -->
+  <div class="flex-1 flex overflow-hidden">
+    <!-- LEFT NAVIGATION RAIL: Sales Management Sections -->
+    <nav class="w-16 border-r border-hairline panel flex flex-col items-center justify-between py-3 shrink-0 z-20">
+      <div class="flex flex-col items-center gap-2">
+        <button data-view="cockpit" class="nav-btn active w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 transition" title="Sales Cockpit (Pipeline & Calendar)">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Pipeline</span>
+        </button>
+        <button data-view="followups" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition" title="Quote Follow-Up Queue">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Follow-Ups</span>
+        </button>
+        <button data-view="channels" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition" title="Multi-Channel Inbox & Templates">
+          <i data-lucide="message-square-text" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Channels</span>
+        </button>
+        <button data-view="reps" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition" title="Sales Reps & Assignments">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Sales Reps</span>
+        </button>
+        <button data-view="metrics" class="nav-btn w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-500/10 transition" title="Pipeline Value & Win/Loss">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Metrics</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col items-center gap-2">
+        <button id="btn-export-backup" class="w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-sky-400 hover:bg-sky-500/10 transition" title="Export Sales JSON">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Export</span>
+        </button>
+        <button id="btn-clear-data" class="w-12 h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition" title="Clear All Sales Data">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span class="text-[9px] font-medium">Clear</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- VIEW 1: SALES COCKPIT -->
+    <main id="view-cockpit" class="flex-1 flex overflow-hidden">
+      <!-- PANE 1: LEADS & ESTIMATES PIPELINE -->
+      <section class="w-[380px] xl:w-[410px] border-r border-hairline panel flex flex-col shrink-0">
+        <div class="p-3.5 border-b border-hairline flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <h2 class="font-semibold text-xs uppercase tracking-wider text-zinc-400">Estimates &amp; Leads</h2>
+              <span id="lead-count-badge" class="px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-zinc-500/15 text-zinc-300">0</span>
+            </div>
+            <button id="btn-auto-block-followups" class="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 border border-indigo-500/20 transition" title="Block due follow-ups onto open timeline slots">
+              <i data-lucide="calendar-plus" class="w-3 h-3"></i> Block Due
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-1.5 subtle-bg p-1 rounded-lg border border-hairline">
+            <select id="stage-filter-select" class="bg-transparent text-[11px] text-zinc-300 outline-none cursor-pointer">
+              <option value="ALL" class="bg-zinc-900">All Stages</option>
+              <option value="New Inquiry" class="bg-zinc-900">New Inquiry</option>
+              <option value="Walk-Through Booked" class="bg-zinc-900">Walk-Through Booked</option>
+              <option value="Quote Sent" class="bg-zinc-900">Quote Sent</option>
+              <option value="Won" class="bg-zinc-900">Won</option>
+              <option value="Lost" class="bg-zinc-900">Lost</option>
+            </select>
+            <select id="rep-filter-select" class="bg-transparent text-[11px] text-zinc-400 outline-none cursor-pointer max-w-[150px] truncate">
+              <option value="all" class="bg-zinc-900">All Sales Reps</option>
+            </select>
+          </div>
+
+          <form id="add-lead-form" class="flex flex-col gap-2 pt-1">
+            <div class="flex gap-1.5">
+              <input id="new-lead-name" type="text" placeholder="Customer or property name..." required class="flex-1 h-8 px-2.5 rounded-md subtle-bg border border-hairline focus:border-indigo-500 outline-none text-xs" />
+              <button type="submit" class="px-2.5 h-8 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1 transition shrink-0">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+              <select id="new-lead-scope" class="h-7 px-1.5 rounded subtle-bg border border-hairline text-zinc-300 outline-none">
+                <option value="Interior" class="bg-zinc-900">Interior</option>
+                <option value="Exterior" class="bg-zinc-900">Exterior</option>
+                <option value="Cabinet/Trim" class="bg-zinc-900">Cabinet/Trim</option>
+                <option value="Commercial" class="bg-zinc-900">Commercial</option>
+                <option value="Prep Heavy" class="bg-zinc-900">Prep Heavy</option>
+              </select>
+              <select id="new-lead-channel" class="h-7 px-1.5 rounded subtle-bg border border-hairline text-zinc-300 outline-none">
+                <option value="SMS" class="bg-zinc-900">SMS</option>
+                <option value="Phone" class="bg-zinc-900">Phone</option>
+                <option value="Web Form" class="bg-zinc-900">Web Form</option>
+                <option value="Email" class="bg-zinc-900">Email</option>
+              </select>
+              <input id="new-lead-value" type="number" min="0" step="50" placeholder="Quote $" class="h-7 px-1.5 rounded subtle-bg border border-hairline text-zinc-300 font-mono outline-none" />
+              <select id="new-lead-rep" class="h-7 px-1.5 rounded subtle-bg border border-hairline text-zinc-300 outline-none truncate" title="Assign Sales Rep">
+                <option value="" class="bg-zinc-900">Unassigned</option>
+              </select>
+            </div>
+          </form>
+        </div>
+
+        <div class="px-3.5 py-1.5 bg-indigo-500/5 border-b border-hairline flex items-center justify-between text-[11px] text-zinc-400">
+          <span class="flex items-center gap-1.5"><i data-lucide="grip-vertical" class="w-3 h-3 text-indigo-400"></i> Drag leads onto timeline to book</span>
+          <span class="font-mono text-[10px] text-zinc-500">15m snap</span>
+        </div>
+
+        <div id="lead-list-container" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+      </section>
+
+      <!-- PANE 2: 24-HOUR BOOKABLE CALENDAR & SALES REP TIMELINE -->
+      <section class="flex-1 flex flex-col min-w-[380px] relative">
+        <div class="h-10 px-4 border-b border-hairline panel flex items-center justify-between shrink-0 gap-2">
+          <div class="flex items-center gap-3 overflow-x-auto">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400 shrink-0">Rep Timeline</span>
+            <div class="flex items-center gap-2 text-[11px] text-zinc-400 shrink-0">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Walk-Through</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-500"></span>Follow-Up</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Call</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Estimate</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <select id="timeline-rep-select" class="h-7 px-2 rounded subtle-bg border border-hairline text-[11px] text-zinc-300 outline-none cursor-pointer">
+              <option value="all" class="bg-zinc-900">All Reps</option>
+            </select>
+            <button id="btn-jump-now" class="px-2 py-1 rounded text-[11px] font-medium subtle-bg hover:bg-zinc-500/20 border border-hairline text-zinc-300 flex items-center gap-1 transition">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-500 live-dot"></span> Now
+            </button>
+            <button id="btn-new-block" class="px-2.5 py-1 rounded text-[11px] font-medium bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3 h-3"></i> Book Slot
+            </button>
+          </div>
+        </div>
+
+        <div id="timeline-scroll-area" class="flex-1 overflow-y-auto relative">
+          <div id="timeline-canvas" class="relative w-full" style="height: 1536px;">
+            <div id="timeline-grid-lines" class="absolute inset-0"></div>
+            <div id="current-time-line" class="absolute left-14 right-0 z-30 pointer-events-none flex items-center hidden">
+              <div class="w-2.5 h-2.5 rounded-full bg-rose-500 -ml-1.5 shadow-[0_0_8px_#f43f5e]"></div>
+              <div class="flex-1 h-[1.5px] bg-rose-500 shadow-[0_0_6px_#f43f5e]"></div>
+            </div>
+            <div id="timeline-blocks-layer" class="absolute top-0 bottom-0 left-16 right-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANE 3: SELECTED LEAD, REP ASSIGNMENT, THREAD & QUICK REPLIES -->
+      <aside class="w-[330px] xl:w-[355px] border-l border-hairline panel flex flex-col shrink-0">
+        <div class="p-3.5 border-b border-hairline space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-xs uppercase tracking-wider text-zinc-400">Customer Thread &amp; Rep</h2>
+            <span id="detail-stage-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">No Lead</span>
+          </div>
+
+          <div id="detail-empty" class="p-3 rounded-xl subtle-bg border border-dashed border-hairline text-xs text-zinc-400">
+            No lead selected. Add a lead on the left or click <strong class="text-zinc-200">Import Files</strong> to load existing customer/estimate records.
+          </div>
+
+          <div id="detail-panel" class="hidden space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div id="detail-name" class="font-semibold text-sm truncate"></div>
+                <div id="detail-contact" class="text-[11px] text-zinc-400 truncate"></div>
+              </div>
+              <span id="detail-value" class="font-mono text-xs font-semibold text-emerald-400 shrink-0">$0</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <label class="flex flex-col gap-1 text-zinc-400">
+                Assigned Sales Rep
+                <select id="detail-rep" class="h-7 px-2 rounded subtle-bg border border-hairline text-zinc-200 outline-none"></select>
+              </label>
+              <label class="flex flex-col gap-1 text-zinc-400">
+                Pipeline Stage
+                <select id="detail-stage" class="h-7 px-2 rounded subtle-bg border border-hairline text-zinc-200 outline-none">
+                  <option value="New Inquiry" class="bg-zinc-900">New Inquiry</option>
+                  <option value="Walk-Through Booked" class="bg-zinc-900">Walk-Through Booked</option>
+                  <option value="Quote Sent" class="bg-zinc-900">Quote Sent</option>
+                  <option value="Won" class="bg-zinc-900">Won</option>
+                  <option value="Lost" class="bg-zinc-900">Lost</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1 text-zinc-400">
+                Next Follow-Up
+                <input id="detail-followup" type="date" class="h-7 px-2 rounded subtle-bg border border-hairline text-zinc-200 font-mono outline-none" />
+              </label>
+              <label class="flex flex-col gap-1 text-zinc-400">
+                Est. Quote ($)
+                <input id="detail-quote-val" type="number" min="0" step="50" class="h-7 px-2 rounded subtle-bg border border-hairline text-zinc-200 font-mono outline-none" />
+              </label>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button id="btn-save-lead-detail" type="button" class="flex-1 h-7 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">Save Lead</button>
+              <button id="btn-plus-3d-followup" type="button" class="h-7 px-2.5 rounded-lg subtle-bg hover:bg-zinc-500/20 border border-hairline text-xs font-medium transition">+3d Follow-Up</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="message-thread-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+
+        <div class="p-3 border-t border-hairline space-y-2">
+          <div class="flex items-center gap-1 overflow-x-auto pb-0.5" id="quick-template-chips"></div>
+          <form id="message-log-form" class="flex gap-1.5">
+            <select id="msg-channel-select" class="h-8 px-1.5 rounded-md subtle-bg border border-hairline text-[11px] outline-none">
+              <option value="SMS" class="bg-zinc-900">SMS</option>
+              <option value="Missed Call -> Text" class="bg-zinc-900">Missed Call</option>
+              <option value="Phone" class="bg-zinc-900">Phone</option>
+              <option value="Web Form" class="bg-zinc-900">Web Form</option>
+              <option value="Email" class="bg-zinc-900">Email</option>
+            </select>
+            <input id="msg-text-input" type="text" placeholder="Log reply, call note, or check-in..." required class="flex-1 h-8 px-2.5 rounded-md subtle-bg border border-hairline focus:border-indigo-500 outline-none text-xs" />
+            <button type="submit" class="px-2.5 h-8 rounded-md subtle-bg hover:bg-zinc-500/20 border border-hairline text-xs font-medium transition">Log</button>
+          </form>
+        </div>
+      </aside>
+    </main>
+
+    <!-- VIEW 2: FOLLOW-UP QUEUE -->
+    <main id="view-followups" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-5xl mx-auto w-full space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-semibold tracking-tight">Quote &amp; Lead Follow-Up Queue</h2>
+            <p class="text-xs text-zinc-400">Prioritized customer touchpoints so quotes never go cold.</p>
+          </div>
+          <button id="btn-schedule-all-due" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">Block All Due on Timeline</button>
+        </div>
+        <div id="followup-queue-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </main>
+
+    <!-- VIEW 3: MULTI-CHANNEL INBOX & QUICK-REPLY TEMPLATES -->
+    <main id="view-channels" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-5xl mx-auto w-full space-y-6">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight">Multi-Channel Response &amp; Missed-Call Playbook</h2>
+          <p class="text-xs text-zinc-400">One-click responses for missed calls, web/SMS inquiries, quote follow-ups, and job check-ins.</p>
+        </div>
+        <div id="channel-templates-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </main>
+
+    <!-- VIEW 4: SALES REPS & ASSIGNMENTS -->
+    <main id="view-reps" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-5xl mx-auto w-full space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-semibold tracking-tight">Sales Reps &amp; Territory Load</h2>
+            <p class="text-xs text-zinc-400">Assign leads, walkthroughs, and follow-ups to sales reps (separate from field painting contractors).</p>
+          </div>
+          <form id="add-rep-form" class="flex flex-wrap items-center gap-2">
+            <input id="new-rep-name" type="text" placeholder="Sales rep name" required class="h-9 px-3 rounded-lg panel border border-hairline text-xs outline-none" />
+            <input id="new-rep-zone" type="text" placeholder="Territory (e.g. Residential / Commercial)" class="h-9 px-3 rounded-lg panel border border-hairline text-xs outline-none" />
+            <button type="submit" class="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">+ Add Rep</button>
+          </form>
+        </div>
+        <div id="reps-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </main>
+
+    <!-- VIEW 5: SALES METRICS & WIN/LOSS -->
+    <main id="view-metrics" class="flex-1 hidden flex-col overflow-y-auto p-6">
+      <div class="max-w-5xl mx-auto w-full space-y-6">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight">Sales Pipeline &amp; Conversion Snapshot</h2>
+          <p class="text-xs text-zinc-400">Live figures for Handyman Painting L.L.C active quotes, won estimates, and follow-up load.</p>
+        </div>
+        <div id="metrics-kpi-grid" class="grid grid-cols-1 sm:grid-cols-4 gap-4"></div>
+        <div id="metrics-stage-breakdown" class="grid grid-cols-1 md:grid-cols-5 gap-3"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: FILE UPLOAD & DATA IMPORTER -->
+  <div id="import-modal" class="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-xl rounded-2xl panel border border-hairline-strong shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-indigo-400"></i>
+          <h3 class="font-semibold text-sm">Import Sales Data Files</h3>
+        </div>
+        <button id="btn-close-import-modal" class="p-1 rounded hover:bg-zinc-500/15 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Upload <strong class="text-zinc-200">CSV, TSV, XLSX, XLS, ODS, JSON, TXT, XML, or MD</strong> files containing leads, estimates, follow-ups, or sales reps. Records are parsed locally in your browser and merged into Chronos Sales.
+        </p>
+
+        <label class="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-hairline-strong hover:border-indigo-500/60 subtle-bg cursor-pointer transition text-center">
+          <i data-lucide="upload-cloud" class="w-6 h-6 text-indigo-400"></i>
+          <span class="text-xs font-medium text-zinc-200">Choose one or more data files</span>
+          <span class="text-[11px] font-mono text-zinc-500">.csv · .tsv · .xlsx · .xls · .ods · .json · .txt · .xml · .md</span>
+          <input id="sales-file-input" type="file" multiple accept=".csv,.tsv,.xlsx,.xls,.ods,.json,.txt,.xml,.md,text/csv,text/tab-separated-values,application/json,text/plain,text/xml,application/xml" class="hidden" />
+        </label>
+
+        <div id="import-preview-box" class="hidden p-3 rounded-xl subtle-bg border border-hairline space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="import-summary-label" class="font-semibold text-indigo-300">0 records ready</span>
+            <span id="import-source-label" class="font-mono text-[11px] text-zinc-400"></span>
+          </div>
+          <div id="import-preview-list" class="max-h-40 overflow-y-auto space-y-1 text-[11px] font-mono text-zinc-300"></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btn-cancel-import" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium subtle-bg hover:bg-zinc-500/20 border border-hairline">Cancel</button>
+          <button id="btn-confirm-import" type="button" disabled class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 disabled:opacity-40 hover:bg-indigo-500 text-white transition">Import Into Chronos Sales</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TIME BLOCK EDITOR -->
+  <div id="block-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl panel border border-hairline-strong shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-hairline flex items-center justify-between">
+        <h3 id="block-modal-title" class="font-semibold text-sm">Book Sales Calendar Slot</h3>
+        <button id="btn-close-block-modal" class="p-1 rounded hover:bg-zinc-500/15 text-zinc-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="block-form" class="p-5 space-y-3.5">
+        <input type="hidden" id="block-id" />
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Slot Title *</label>
+          <input id="block-title-input" type="text" required class="w-full h-9 px-3 rounded-lg subtle-bg border border-hairline focus:border-indigo-500 outline-none text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1">Start Time</label>
+            <input id="block-start-input" type="time" step="900" required class="w-full h-9 px-3 rounded-lg subtle-bg border border-hairline font-mono text-xs outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1">Duration</label>
+            <select id="block-duration-input" class="w-full h-9 px-3 rounded-lg subtle-bg border border-hairline font-mono text-xs outline-none">
+              <option value="15" class="bg-zinc-900">15 mins</option>
+              <option value="30" class="bg-zinc-900">30 mins</option>
+              <option value="45" class="bg-zinc-900">45 mins</option>
+              <option value="60" selected class="bg-zinc-900">1 hour</option>
+              <option value="90" class="bg-zinc-900">1.5 hours</option>
+              <option value="120" class="bg-zinc-900">2 hours</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1">Activity Type</label>
+            <select id="block-category-input" class="w-full h-9 px-3 rounded-lg subtle-bg border border-hairline text-xs outline-none">
+              <option value="walkthrough" class="bg-zinc-900">Walk-Through (Indigo)</option>
+              <option value="followup" class="bg-zinc-900">Quote Follow-Up (Violet)</option>
+              <option value="call" class="bg-zinc-900">Discovery Call (Sky)</option>
+              <option value="closing" class="bg-zinc-900">Estimate / Close (Emerald)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1">Assigned Sales Rep</label>
+            <select id="block-rep-input" class="w-full h-9 px-3 rounded-lg subtle-bg border border-hairline text-xs outline-none">
+              <option value="" class="bg-zinc-900">Unassigned</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-400 mb-1">Address / Scope Notes</label>
+          <textarea id="block-notes-input" rows="2" class="w-full p-2.5 rounded-lg subtle-bg border border-hairline text-xs outline-none resize-none"></textarea>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" id="btn-delete-block" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 hidden">Delete Slot</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="btn-cancel-block" class="px-3 py-1.5 rounded-lg text-xs font-medium subtle-bg hover:bg-zinc-500/20 border border-hairline">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">Save Slot</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: COMMAND PALETTE -->
+  <div id="cmd-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-start justify-center pt-24 p-4">
+    <div class="w-full max-w-lg rounded-2xl panel border border-hairline-strong shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline flex items-center gap-2.5">
+        <i data-lucide="search" class="w-4 h-4 text-indigo-400"></i>
+        <input id="cmd-search-input" type="text" placeholder="Type a sales command..." class="flex-1 bg-transparent outline-none text-sm" />
+        <span class="text-[10px] font-mono text-zinc-500 px-1.5 py-0.5 rounded subtle-bg">ESC</span>
+      </div>
+      <div id="cmd-results-list" class="max-h-72 overflow-y-auto p-2 space-y-1"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'chronos_sales_handyman_prod_v1';
+    const HOUR_HEIGHT = 64;
+
+    const SALES_TYPES = {
+      walkthrough: { label: 'Walk-Through', bg: 'bg-indigo-500/15',  border: 'border-indigo-500/40',  accent: 'bg-indigo-500',  text: 'text-indigo-300',  lightText: 'text-indigo-700' },
+      followup:    { label: 'Follow-Up',    bg: 'bg-violet-500/15',  border: 'border-violet-500/40',  accent: 'bg-violet-500',  text: 'text-violet-300',  lightText: 'text-violet-700' },
+      call:        { label: 'Call',         bg: 'bg-sky-500/15',     border: 'border-sky-500/40',     accent: 'bg-sky-500',     text: 'text-sky-300',     lightText: 'text-sky-700' },
+      closing:     { label: 'Estimate',     bg: 'bg-emerald-500/15', border: 'border-emerald-500/40', accent: 'bg-emerald-500', text: 'text-emerald-300', lightText: 'text-emerald-700' },
+    };
+
+    const TEMPLATES = [
+      { id: 'missed_call', title: 'Missed Call Text-Back', short: 'Missed Call', body: 'Hi {name}, this is Handyman Painting L.L.C. Sorry I missed your call—I am on a walkthrough. Is this for interior, exterior, cabinets/trim, or commercial painting?' },
+      { id: 'quote_3d', title: '3-Day Quote Check-In', short: '3d Quote', body: 'Hi {name}, following up on your {scope} painting estimate from Handyman Painting L.L.C. Happy to walk through prep details or open dates anytime.' },
+      { id: 'walkthrough_confirm', title: 'Walk-Through Confirmation', short: 'Walk-Through', body: 'Hi {name}, confirming your {scope} walk-through with Handyman Painting L.L.C. Reply here if you need to adjust the time.' },
+      { id: 'post_job', title: 'Completion & Review Note', short: 'Post-Job', body: 'Hi {name}, thanks for choosing Handyman Painting L.L.C for your {scope} project. Let us know if any touch-ups are needed!' }
+    ];
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    }
+
+    function getDateKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(dateKey, delta) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      return getDateKey(new Date(y, m - 1, d + delta));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function minsToTimeStr(totalMins) {
+      const clamped = Math.max(0, Math.min(23 * 60 + 45, totalMins));
+      return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
+    }
+
+    function timeStrToMins(str) {
+      const [h, m] = str.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function formatDisplayTime(totalMins) {
+      const h24 = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      const ampm = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+
+    function showToast(message, icon = 'check-circle-2') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-zinc-900 text-zinc-100 border border-indigo-500/30 shadow-xl text-xs font-medium';
+      el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 text-indigo-400"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      refreshIcons();
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    // Zero dummy data — production empty initial state
+    function createEmptySalesState() {
+      return {
+        module: 'chronos-sales',
+        parentSuite: 'chronos-os',
+        business: 'Handyman Painting L.L.C',
+        theme: 'dark',
+        selectedDate: getDateKey(),
+        activeView: 'cockpit',
+        stageFilter: 'ALL',
+        repFilter: 'all',
+        timelineRepFilter: 'all',
+        selectedLeadId: '',
+        reps: [],
+        leads: [],
+        blocks: {}
+      };
+    }
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...createEmptySalesState(),
+            ...parsed,
+            reps: Array.isArray(parsed.reps) ? parsed.reps : [],
+            leads: Array.isArray(parsed.leads) ? parsed.leads : [],
+            blocks: parsed.blocks && typeof parsed.blocks === 'object' ? parsed.blocks : {}
+          };
+        }
+      } catch (_) {}
+      return createEmptySalesState();
+    }
+
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function getRepById(id) { return (state.reps || []).find(r => r.id === id) || null; }
+    function getLeadById(id) { return (state.leads || []).find(l => l.id === id) || null; }
+
+    function applyTheme() { document.documentElement.classList.toggle('dark', state.theme === 'dark'); }
+
+    function syncRepDropdowns() {
+      const opts = (state.reps || []).map(r => `<option value="${r.id}" class="bg-zinc-900">${escapeHtml(r.name)}${r.zone ? ` · ${escapeHtml(r.zone)}` : ''}</option>`).join('');
+      const newRep = document.getElementById('new-lead-rep');
+      if (newRep) newRep.innerHTML = `<option value="" class="bg-zinc-900">Unassigned</option>` + opts;
+      const detRep = document.getElementById('detail-rep');
+      if (detRep) detRep.innerHTML = `<option value="" class="bg-zinc-900">Unassigned</option>` + opts;
+      const blkRep = document.getElementById('block-rep-input');
+      if (blkRep) blkRep.innerHTML = `<option value="" class="bg-zinc-900">Unassigned</option>` + opts;
+      const fltRep = document.getElementById('rep-filter-select');
+      if (fltRep) {
+        const cur = state.repFilter || 'all';
+        fltRep.innerHTML = `<option value="all" class="bg-zinc-900">All Sales Reps</option>` + opts;
+        fltRep.value = cur;
+      }
+      const tlRep = document.getElementById('timeline-rep-select');
+      if (tlRep) {
+        const cur = state.timelineRepFilter || 'all';
+        tlRep.innerHTML = `<option value="all" class="bg-zinc-900">All Reps</option>` + opts;
+        tlRep.value = cur;
+      }
+    }
+
+    function renderHeader() {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const todayKey = getDateKey();
+      const prefix = state.selectedDate === todayKey ? 'Today · ' : '';
+      document.getElementById('header-date-label').textContent = `${prefix}${dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`;
+      document.getElementById('date-picker-hidden').value = state.selectedDate;
+      const dayBlocks = state.blocks[state.selectedDate] || [];
+      const mins = dayBlocks.reduce((s, b) => s + b.duration, 0);
+      document.getElementById('capacity-label').textContent = `${(mins / 60).toFixed(1)}h / 8h`;
+      document.getElementById('capacity-bar').style.width = `${Math.min(100, Math.round((mins / 480) * 100))}%`;
+    }
+
+    function renderLeads() {
+      syncRepDropdowns();
+      const container = document.getElementById('lead-list-container');
+      const activeLeads = (state.leads || []).filter(l => l.stage !== 'Lost');
+      document.getElementById('lead-count-badge').textContent = activeLeads.length;
+
+      const filtered = (state.leads || []).filter(l => {
+        if (state.stageFilter !== 'ALL' && l.stage !== state.stageFilter) return false;
+        if (state.repFilter !== 'all' && l.repId !== state.repFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-5 rounded-xl border border-dashed border-hairline text-center space-y-2 text-zinc-400">
+            <i data-lucide="inbox" class="w-6 h-6 mx-auto text-indigo-400/70"></i>
+            <div class="text-xs font-medium text-zinc-300">No leads or estimates yet</div>
+            <p class="text-[11px] leading-relaxed text-zinc-500">Add a customer above or click <button type="button" onclick="openImportModal()" class="text-indigo-400 underline">Import Files</button> to upload CSV, Excel, JSON, TXT, or XML records.</p>
+          </div>
+        `;
+        refreshIcons();
+        return;
+      }
+
+      container.innerHTML = filtered.map(lead => {
+        const rep = getRepById(lead.repId);
+        const isSel = lead.id === state.selectedLeadId;
+        return `
+          <div draggable="true" data-lead-id="${lead.id}" onclick="selectLead('${lead.id}')" class="lead-card p-2.5 rounded-xl subtle-bg border ${isSel ? 'border-indigo-500 bg-indigo-500/10' : 'border-hairline hover:border-indigo-500/40'} cursor-pointer transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">${escapeHtml(lead.name)}</div>
+                <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(lead.scope)} · ${escapeHtml(lead.stage)} · ${escapeHtml(lead.channel)}</div>
+              </div>
+              <span class="font-mono text-xs font-semibold text-emerald-400 shrink-0">$${Number(lead.value || 0).toLocaleString()}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-2 text-[10px] text-zinc-400">
+              <span>Rep: <strong class="text-zinc-200">${rep ? escapeHtml(rep.name) : 'Unassigned'}</strong></span>
+              <span class="font-mono">Follow-up: ${escapeHtml(lead.followUpDate || 'None')}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.lead-card').forEach(card => {
+        card.addEventListener('dragstart', e => e.dataTransfer.setData('text/lead-id', card.dataset.leadId));
+      });
+      refreshIcons();
+    }
+
+    function selectLead(id) {
+      state.selectedLeadId = id;
+      saveState();
+      renderLeads();
+      renderLeadInspector();
+    }
+
+    function renderLeadInspector() {
+      const lead = getLeadById(state.selectedLeadId);
+      const emptyEl = document.getElementById('detail-empty');
+      const panelEl = document.getElementById('detail-panel');
+      const threadEl = document.getElementById('message-thread-list');
+      const chipsEl = document.getElementById('quick-template-chips');
+
+      if (!lead) {
+        emptyEl.classList.remove('hidden');
+        panelEl.classList.add('hidden');
+        document.getElementById('detail-stage-pill').textContent = 'No Lead';
+        threadEl.innerHTML = '';
+        chipsEl.innerHTML = '';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      panelEl.classList.remove('hidden');
+      document.getElementById('detail-stage-pill').textContent = lead.stage;
+      document.getElementById('detail-name').textContent = lead.name;
+      document.getElementById('detail-contact').textContent = `${lead.contact} · ${lead.scope}`;
+      document.getElementById('detail-value').textContent = `$${Number(lead.value || 0).toLocaleString()}`;
+      document.getElementById('detail-rep').value = lead.repId || '';
+      document.getElementById('detail-stage').value = lead.stage;
+      document.getElementById('detail-followup').value = lead.followUpDate || '';
+      document.getElementById('detail-quote-val').value = lead.value ?? 0;
+
+      chipsEl.innerHTML = TEMPLATES.map(t => `<button type="button" onclick="applyQuickTemplate('${t.id}')" class="px-2 py-0.5 rounded bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/25 text-[10px] font-medium whitespace-nowrap">${escapeHtml(t.short)}</button>`).join('');
+
+      threadEl.innerHTML = (lead.messages || []).map(m => `
+        <div class="p-2.5 rounded-lg subtle-bg border border-hairline text-xs">
+          <div class="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
+            <span>${escapeHtml(m.channel)}</span>
+            <span>${escapeHtml(m.time)}</span>
+          </div>
+          <div class="text-zinc-200">${escapeHtml(m.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    function applyQuickTemplate(tplId) {
+      const lead = getLeadById(state.selectedLeadId);
+      const tpl = TEMPLATES.find(t => t.id === tplId);
+      if (!lead || !tpl) return;
+      const msg = tpl.body.replaceAll('{name}', lead.name).replaceAll('{scope}', (lead.scope || 'painting').toLowerCase());
+      lead.messages.push({ channel: lead.channel || 'SMS', time: 'Just now', text: msg });
+      try { navigator.clipboard?.writeText(msg); } catch (_) {}
+      saveState();
+      renderLeadInspector();
+      showToast(`Copied & logged "${tpl.title}"`);
+    }
+
+    // =========================================================================
+    // MULTI-FORMAT FILE PARSER & IMPORTER (.csv, .tsv, .xlsx, .xls, .ods, .json, .txt, .xml, .md)
+    // =========================================================================
+    let pendingImportBatch = { leads: [], reps: [], files: [] };
+
+    function openImportModal() {
+      pendingImportBatch = { leads: [], reps: [], files: [] };
+      document.getElementById('sales-file-input').value = '';
+      document.getElementById('import-preview-box').classList.add('hidden');
+      document.getElementById('btn-confirm-import').disabled = true;
+      const m = document.getElementById('import-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeImportModal() {
+      const m = document.getElementById('import-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function normalizeScope(val) {
+      const s = String(val || '').toLowerCase();
+      if (s.includes('ext')) return 'Exterior';
+      if (s.includes('cab') || s.includes('trim')) return 'Cabinet/Trim';
+      if (s.includes('com') || s.includes('prop')) return 'Commercial';
+      if (s.includes('prep')) return 'Prep Heavy';
+      return 'Interior';
+    }
+
+    function normalizeStage(val) {
+      const s = String(val || '').toLowerCase();
+      if (s.includes('walk') || s.includes('book')) return 'Walk-Through Booked';
+      if (s.includes('quote') || s.includes('est') || s.includes('sent')) return 'Quote Sent';
+      if (s.includes('won') || s.includes('close') || s.includes('approved')) return 'Won';
+      if (s.includes('lost') || s.includes('declin') || s.includes('dead')) return 'Lost';
+      return 'New Inquiry';
+    }
+
+    function normalizeChannel(val) {
+      const s = String(val || '').toLowerCase();
+      if (s.includes('mail')) return 'Email';
+      if (s.includes('call') || s.includes('phone')) return 'Phone';
+      if (s.includes('form') || s.includes('web')) return 'Web Form';
+      return 'SMS';
+    }
+
+    function rowToNormalizedLead(row, sourceName) {
+      const pick = (keys) => {
+        for (const k of keys) {
+          if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') return String(row[k]).trim();
+          const matchKey = Object.keys(row).find(rk => rk.toLowerCase().replace(/[^a-z0-9]/g, '') === k.toLowerCase().replace(/[^a-z0-9]/g, ''));
+          if (matchKey && row[matchKey] !== undefined && String(row[matchKey]).trim() !== '') return String(row[matchKey]).trim();
+        }
+        return '';
+      };
+
+      const name = pick(['name', 'customer', 'customer_name', 'client', 'lead', 'property']);
+      if (!name) return null;
+
+      const phone = pick(['phone', 'mobile', 'tel']);
+      const email = pick(['email', 'e-mail']);
+      const contactRaw = pick(['contact', 'source', 'address']) || [phone, email].filter(Boolean).join(' · ') || sourceName;
+      const rawVal = pick(['value', 'quote', 'estimate', 'amount', 'price', 'total']).replace(/[^0-9.]/g, '');
+      const repName = pick(['rep', 'sales_rep', 'assigned_rep', 'owner', 'assignee']);
+      const followUp = pick(['followup', 'follow_up', 'follow_up_date', 'next_follow_up', 'date', 'due']);
+      const note = pick(['notes', 'note', 'message', 'scope_notes', 'details']);
+
+      return {
+        id: 'lead-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        name,
+        contact: contactRaw,
+        channel: normalizeChannel(pick(['channel', 'preferred_channel', 'method'])),
+        scope: normalizeScope(pick(['scope', 'job_type', 'type', 'service', 'category'])),
+        value: rawVal ? Number(rawVal) : 0,
+        stage: normalizeStage(pick(['stage', 'status', 'pipeline'])),
+        followUpDate: followUp || getDateKey(),
+        repName,
+        repId: '',
+        messages: [{ channel: 'Import', time: sourceName, text: note || `Imported from ${sourceName}` }]
+      };
+    }
+
+    function parseXmlRows(xmlText) {
+      const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+      const recordNodes = Array.from(doc.querySelectorAll('lead, row, record, item, customer, quote, entry'));
+      return recordNodes.map(node => {
+        const obj = {};
+        Array.from(node.children).forEach(child => { obj[child.tagName] = child.textContent.trim(); });
+        return obj;
+      });
+    }
+
+    function parsePlainTextLines(text, sourceName) {
+      return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(line => {
+        const parts = line.split(/[|,;\t]/).map(s => s.trim());
+        return {
+          name: parts[0] || '',
+          contact: parts[1] || sourceName,
+          scope: parts[2] || 'Interior',
+          value: parts[3] || '0',
+          stage: parts[4] || 'New Inquiry',
+          notes: parts.slice(5).join(' · ')
+        };
+      }).filter(r => r.name);
+    }
+
+    async function handleFilesSelected(fileList) {
+      const batch = { leads: [], reps: [], files: [] };
+      for (const file of Array.from(fileList || [])) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        batch.files.push(file.name);
+        let rows = [];
+
+        if (['xlsx', 'xls', 'ods', 'csv', 'tsv'].includes(ext)) {
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array' });
+          const firstSheet = wb.SheetNames[0];
+          if (firstSheet) rows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+        } else if (ext === 'json') {
+          const parsed = JSON.parse(await file.text());
+          if (Array.isArray(parsed)) rows = parsed;
+          else if (Array.isArray(parsed.leads)) rows = parsed.leads;
+          else if (typeof parsed === 'object' && parsed !== null) rows = [parsed];
+          if (Array.isArray(parsed.reps)) {
+            parsed.reps.forEach(r => { if (r && r.name) batch.reps.push({ id: r.id || ('rep-' + Date.now() + Math.random().toString(36).slice(2, 5)), name: String(r.name).trim(), zone: String(r.zone || r.territory || '').trim() }); });
+          }
+        } else if (ext === 'xml') {
+          rows = parseXmlRows(await file.text());
+        } else {
+          rows = parsePlainTextLines(await file.text(), file.name);
+        }
+
+        rows.forEach(r => {
+          const lead = rowToNormalizedLead(r, file.name);
+          if (lead) batch.leads.push(lead);
+        });
+      }
+
+      pendingImportBatch = batch;
+      const box = document.getElementById('import-preview-box');
+      const list = document.getElementById('import-preview-list');
+      const confirmBtn = document.getElementById('btn-confirm-import');
+
+      document.getElementById('import-summary-label').textContent = `${batch.leads.length} lead(s) · ${batch.reps.length} rep(s) parsed`;
+      document.getElementById('import-source-label').textContent = batch.files.join(', ');
+      list.innerHTML = batch.leads.slice(0, 12).map(l => `<div>• ${escapeHtml(l.name)} — ${escapeHtml(l.scope)} · $${Number(l.value || 0).toLocaleString()} (${escapeHtml(l.stage)})</div>`).join('') || `<div class="text-zinc-500">No recognizable lead rows found in selected file(s).</div>`;
+      box.classList.remove('hidden');
+      confirmBtn.disabled = (batch.leads.length === 0 && batch.reps.length === 0);
+    }
+
+    function commitImportBatch() {
+      pendingImportBatch.reps.forEach(r => {
+        if (!state.reps.some(existing => existing.name.toLowerCase() === r.name.toLowerCase())) {
+          state.reps.push(r);
+        }
+      });
+
+      pendingImportBatch.leads.forEach(l => {
+        if (l.repName) {
+          const matched = state.reps.find(r => r.name.toLowerCase() === l.repName.toLowerCase());
+          if (matched) l.repId = matched.id;
+        }
+        delete l.repName;
+        state.leads.unshift(l);
+      });
+
+      if (!state.selectedLeadId && state.leads.length > 0) {
+        state.selectedLeadId = state.leads[0].id;
+      }
+
+      saveState();
+      syncRepDropdowns();
+      renderLeads();
+      renderLeadInspector();
+      closeImportModal();
+      showToast(`Imported ${pendingImportBatch.leads.length} lead(s)`);
+    }
+
+    // =========================================================================
+    // TIMELINE, BLOCKS, VIEWS & COMMAND PALETTE
+    // =========================================================================
+    let activeInteraction = null;
+    window.addEventListener('mousemove', e => {
+      if (!activeInteraction) return;
+      const { block, el, mode, startY, origStartMins, origDuration } = activeInteraction;
+      const deltaY = e.clientY - startY;
+      if (Math.abs(deltaY) > 3) activeInteraction.hasMoved = true;
+      const deltaMins = Math.round((deltaY / HOUR_HEIGHT) * 60 / 15) * 15;
+      if (mode === 'drag') {
+        block.startMins = Math.max(0, Math.min(24 * 60 - block.duration, origStartMins + deltaMins));
+        el.style.top = `${(block.startMins / 60) * HOUR_HEIGHT}px`;
+      } else if (mode === 'resize') {
+        block.duration = Math.max(15, Math.min(24 * 60 - block.startMins, origDuration + deltaMins));
+        el.style.height = `${Math.max(24, (block.duration / 60) * HOUR_HEIGHT - 2)}px`;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!activeInteraction) return;
+      const { block, el, hasMoved } = activeInteraction;
+      el.classList.remove('dragging');
+      activeInteraction = null;
+      saveState();
+      renderTimelineBlocks();
+      renderHeader();
+      if (!hasMoved) openBlockModal(block);
+    });
+
+    function initTimelineGrid() {
+      const gridLines = document.getElementById('timeline-grid-lines');
+      let html = '';
+      for (let h = 0; h < 24; h++) {
+        const top = h * HOUR_HEIGHT;
+        const label = h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`;
+        html += `<div data-hour="${h}" class="timeline-hour-slot absolute left-0 right-0 border-b border-hairline flex group hover:bg-indigo-500/[0.03] cursor-pointer" style="top: ${top}px; height: ${HOUR_HEIGHT}px;"><div class="w-16 pr-2.5 -mt-2 text-right font-mono text-[10px] text-zinc-500 shrink-0">${label}</div><div class="flex-1 border-l border-hairline relative"><span class="opacity-0 group-hover:opacity-100 text-[10px] font-mono text-indigo-400/80 pl-2 pt-1 block pointer-events-none">+ Book ${label}</span></div></div>`;
+      }
+      gridLines.innerHTML = html;
+
+      document.querySelectorAll('.timeline-hour-slot').forEach(slot => {
+        slot.addEventListener('click', e => {
+          if (!e.target.closest('.time-block')) openBlockModal({ startMins: parseInt(slot.dataset.hour, 10) * 60, duration: 60 });
+        });
+      });
+
+      const canvas = document.getElementById('timeline-canvas');
+      canvas.addEventListener('dragover', e => e.preventDefault());
+      canvas.addEventListener('drop', e => {
+        e.preventDefault();
+        const leadId = e.dataTransfer.getData('text/lead-id');
+        const lead = getLeadById(leadId);
+        if (!lead) return;
+        const rect = canvas.getBoundingClientRect();
+        const startMins = Math.max(0, Math.min(23 * 60, Math.round(((e.clientY - rect.top) / HOUR_HEIGHT) * 60 / 15) * 15));
+        createBlock({ title: `${lead.stage}: ${lead.name}`, startMins, duration: 60, category: lead.stage === 'Walk-Through Booked' ? 'walkthrough' : 'followup', repId: lead.repId || '', notes: `${lead.scope} · $${Number(lead.value || 0).toLocaleString()}` });
+        showToast(`Booked ${lead.name} at ${formatDisplayTime(startMins)}`);
+      });
+    }
+
+    function renderTimelineBlocks() {
+      const layer = document.getElementById('timeline-blocks-layer');
+      const dayBlocks = (state.blocks[state.selectedDate] || []).filter(b => state.timelineRepFilter === 'all' || b.repId === state.timelineRepFilter);
+      layer.innerHTML = dayBlocks.map(block => {
+        const cat = SALES_TYPES[block.category] || SALES_TYPES.walkthrough;
+        const rep = getRepById(block.repId);
+        const top = (block.startMins / 60) * HOUR_HEIGHT;
+        const height = Math.max(24, (block.duration / 60) * HOUR_HEIGHT - 2);
+        const textColor = state.theme === 'dark' ? cat.text : cat.lightText;
+        return `<div data-block-id="${block.id}" class="time-block absolute left-1 right-1 rounded-lg border ${cat.bg} ${cat.border} px-2.5 py-1.5 cursor-grab overflow-hidden flex flex-col justify-between" style="top: ${top}px; height: ${height}px;"><div class="flex items-start justify-between gap-2 pointer-events-none"><div class="flex items-center gap-1.5 min-w-0"><span class="w-1.5 h-3.5 rounded-full ${cat.accent} shrink-0"></span><span class="font-semibold text-xs truncate ${textColor}">${escapeHtml(block.title)}</span>${rep ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-black/25 border border-white/10 shrink-0">${escapeHtml(rep.name)}</span>` : ''}</div><span class="font-mono text-[10px] opacity-80 shrink-0 ${textColor}">${formatDisplayTime(block.startMins)} (${block.duration}m)</span></div><div class="resize-handle ${textColor}"></div></div>`;
+      }).join('');
+
+      document.querySelectorAll('.time-block').forEach(el => {
+        const block = (state.blocks[state.selectedDate] || []).find(b => b.id === el.dataset.blockId);
+        if (!block) return;
+        const rh = el.querySelector('.resize-handle');
+        rh.addEventListener('mousedown', e => { e.stopPropagation(); el.classList.add('dragging'); activeInteraction = { block, el, mode: 'resize', hasMoved: false, startY: e.clientY, origStartMins: block.startMins, origDuration: block.duration }; });
+        el.addEventListener('mousedown', e => { if (e.target !== rh) { el.classList.add('dragging'); activeInteraction = { block, el, mode: 'drag', hasMoved: false, startY: e.clientY, origStartMins: block.startMins, origDuration: block.duration }; } });
+      });
+      updateCurrentTimeIndicator();
+    }
+
+    function updateCurrentTimeIndicator() {
+      const line = document.getElementById('current-time-line');
+      if (state.selectedDate !== getDateKey()) { line.classList.add('hidden'); return; }
+      const now = new Date();
+      line.style.top = `${((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_HEIGHT}px`;
+      line.classList.remove('hidden');
+    }
+
+    function scrollToCurrentTime() {
+      document.getElementById('timeline-scroll-area').scrollTo({ top: Math.max(0, (new Date().getHours() - 2) * HOUR_HEIGHT), behavior: 'smooth' });
+    }
+
+    function createBlock({ title, startMins, duration, category, repId = '', notes = '' }) {
+      if (!state.blocks[state.selectedDate]) state.blocks[state.selectedDate] = [];
+      state.blocks[state.selectedDate].push({ id: 'sb-' + Date.now() + Math.random().toString(36).slice(2, 5), title, startMins, duration, category, repId, notes });
+      saveState(); renderTimelineBlocks(); renderHeader();
+    }
+
+    function findNextOpenSlot(durationMins) {
+      const blocks = (state.blocks[state.selectedDate] || []).slice().sort((a, b) => a.startMins - b.startMins);
+      let cursor = 8 * 60;
+      for (const b of blocks) {
+        if (b.startMins - cursor >= durationMins) return cursor;
+        cursor = Math.max(cursor, b.startMins + b.duration);
+      }
+      return cursor + durationMins <= 20 * 60 ? cursor : 9 * 60;
+    }
+
+    function openBlockModal(block = {}) {
+      syncRepDropdowns();
+      const modal = document.getElementById('block-modal');
+      const isEdit = Boolean(block.id);
+      document.getElementById('block-modal-title').textContent = isEdit ? 'Edit Sales Slot' : 'Book Sales Calendar Slot';
+      document.getElementById('block-id').value = block.id || '';
+      document.getElementById('block-title-input').value = block.title || '';
+      document.getElementById('block-start-input').value = minsToTimeStr(block.startMins ?? 9 * 60);
+      document.getElementById('block-duration-input').value = String(block.duration || 60);
+      document.getElementById('block-category-input').value = block.category || 'walkthrough';
+      document.getElementById('block-rep-input').value = block.repId || '';
+      document.getElementById('block-notes-input').value = block.notes || '';
+      document.getElementById('btn-delete-block').classList.toggle('hidden', !isEdit);
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      document.getElementById('block-title-input').focus();
+    }
+
+    function closeBlockModal() { const m = document.getElementById('block-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    function switchView(view) {
+      state.activeView = view;
+      saveState();
+      ['cockpit', 'followups', 'channels', 'reps', 'metrics'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        el.classList.toggle('hidden', v !== view);
+        el.classList.toggle('flex', v === view);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.view === view;
+        btn.classList.toggle('bg-indigo-500/15', active);
+        btn.classList.toggle('text-indigo-400', active);
+        btn.classList.toggle('border', active);
+        btn.classList.toggle('border-indigo-500/30', active);
+        btn.classList.toggle('text-zinc-400', !active);
+      });
+      if (view === 'followups') renderFollowupsView();
+      if (view === 'channels') renderChannelsView();
+      if (view === 'reps') renderRepsView();
+      if (view === 'metrics') renderMetricsView();
+    }
+
+    function renderFollowupsView() {
+      const today = getDateKey();
+      const due = (state.leads || []).filter(l => l.stage !== 'Lost' && l.followUpDate && l.followUpDate <= today);
+      document.getElementById('followup-queue-cards').innerHTML = due.length === 0
+        ? `<div class="col-span-full p-6 rounded-xl panel border border-hairline text-xs text-zinc-400">No due or overdue follow-ups for ${today}.</div>`
+        : due.map(l => {
+          const rep = getRepById(l.repId);
+          return `<div class="p-4 rounded-xl panel border border-hairline flex items-center justify-between gap-3"><div><div class="font-semibold text-sm">${escapeHtml(l.name)}</div><div class="text-xs text-zinc-400">${escapeHtml(l.stage)} · ${escapeHtml(l.scope)} · Rep: ${rep ? escapeHtml(rep.name) : 'Unassigned'}</div><div class="text-[11px] font-mono text-amber-400 mt-1">Due: ${escapeHtml(l.followUpDate)} · $${Number(l.value || 0).toLocaleString()}</div></div><button onclick="createBlock({ title: 'Follow-Up: ${escapeHtml(l.name).replace(/'/g, "\\'")}', startMins: findNextOpenSlot(30), duration: 30, category: 'followup', repId: '${l.repId || ''}' }); switchView('cockpit');" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium shrink-0">Block Slot</button></div>`;
+        }).join('');
+    }
+
+    function renderChannelsView() {
+      const lead = getLeadById(state.selectedLeadId) || state.leads[0];
+      document.getElementById('channel-templates-grid').innerHTML = TEMPLATES.map(t => {
+        const filled = t.body.replaceAll('{name}', lead ? lead.name : 'Customer').replaceAll('{scope}', lead ? (lead.scope || 'painting').toLowerCase() : 'painting');
+        return `<div class="p-4 rounded-xl panel border border-hairline space-y-2.5"><div class="font-semibold text-sm">${escapeHtml(t.title)}</div><p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(filled)}</p><button onclick="${lead ? `selectLead('${lead.id}'); applyQuickTemplate('${t.id}'); switchView('cockpit');` : `openImportModal()`}" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-xs font-medium">${lead ? `Copy &amp; Log to ${escapeHtml(lead.name)}` : 'Add or Import a Lead First'}</button></div>`;
+      }).join('');
+    }
+
+    function renderRepsView() {
+      const reps = state.reps || [];
+      document.getElementById('reps-grid').innerHTML = reps.length === 0
+        ? `<div class="col-span-full p-6 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet. Use the form above to add your sales reps.</div>`
+        : reps.map(r => {
+          const assigned = (state.leads || []).filter(l => l.repId === r.id && l.stage !== 'Lost');
+          const pipelineSum = assigned.reduce((s, l) => s + Number(l.value || 0), 0);
+          return `<div class="p-4 rounded-xl panel border border-hairline space-y-2"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone || 'Sales Rep')}</div><div class="text-xs text-zinc-400 font-mono pt-1">${assigned.length} active leads · $${pipelineSum.toLocaleString()} pipeline</div></div>`;
+        }).join('');
+    }
+
+    function renderMetricsView() {
+      const leads = state.leads || [];
+      const openPipeline = leads.filter(l => !['Won', 'Lost'].includes(l.stage)).reduce((s, l) => s + Number(l.value || 0), 0);
+      const wonTotal = leads.filter(l => l.stage === 'Won').reduce((s, l) => s + Number(l.value || 0), 0);
+      document.getElementById('metrics-kpi-grid').innerHTML = `
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Open Pipeline</div><div class="text-2xl font-mono font-semibold text-indigo-400 mt-1">$${openPipeline.toLocaleString()}</div></div>
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Won Estimates</div><div class="text-2xl font-mono font-semibold text-emerald-400 mt-1">$${wonTotal.toLocaleString()}</div></div>
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Active Leads</div><div class="text-2xl font-mono font-semibold text-sky-400 mt-1">${leads.filter(l => l.stage !== 'Lost').length}</div></div>
+        <div class="p-4 rounded-xl panel border border-hairline"><div class="text-xs text-zinc-400">Sales Reps</div><div class="text-2xl font-mono font-semibold text-violet-400 mt-1">${(state.reps || []).length}</div></div>
+      `;
+      const stages = ['New Inquiry', 'Walk-Through Booked', 'Quote Sent', 'Won', 'Lost'];
+      document.getElementById('metrics-stage-breakdown').innerHTML = stages.map(st => {
+        const count = leads.filter(l => l.stage === st).length;
+        return `<div class="p-3 rounded-xl panel border border-hairline"><div class="text-[11px] text-zinc-400">${escapeHtml(st)}</div><div class="text-lg font-mono font-semibold mt-1">${count}</div></div>`;
+      }).join('');
+    }
+
+    function jumpToDate(dateKey) { state.selectedDate = dateKey; saveState(); renderHeader(); renderTimelineBlocks(); }
+
+    const COMMANDS = [
+      { id: 'cmd-cockpit', label: 'Open Pipeline & Rep Calendar', shortcut: '1', action: () => switchView('cockpit') },
+      { id: 'cmd-followups', label: 'Open Follow-Up Queue', shortcut: '2', action: () => switchView('followups') },
+      { id: 'cmd-channels', label: 'Open Multi-Channel Templates', shortcut: '3', action: () => switchView('channels') },
+      { id: 'cmd-reps', label: 'Open Sales Reps & Load', shortcut: '4', action: () => switchView('reps') },
+      { id: 'cmd-metrics', label: 'Open Pipeline Metrics', shortcut: '5', action: () => switchView('metrics') },
+      { id: 'cmd-import', label: 'Import Sales Data Files', shortcut: 'I', action: () => openImportModal() },
+      { id: 'cmd-slot', label: 'Book Sales Calendar Slot', shortcut: 'B', action: () => openBlockModal() },
+      { id: 'cmd-theme', label: 'Toggle Dark / Light Theme', shortcut: 'T', action: () => document.getElementById('btn-theme-toggle').click() }
+    ];
+
+    function openCmdPalette() { const m = document.getElementById('cmd-modal'), i = document.getElementById('cmd-search-input'); m.classList.remove('hidden'); m.classList.add('flex'); i.value = ''; renderCmdResults(''); i.focus(); }
+    function closeCmdPalette() { const m = document.getElementById('cmd-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function renderCmdResults(q) {
+      document.getElementById('cmd-results-list').innerHTML = COMMANDS.filter(c => c.label.toLowerCase().includes(q.toLowerCase())).map(c => `<button data-cmd="${c.id}" class="cmd-item w-full px-3 py-2 rounded-lg hover:bg-indigo-500/15 flex items-center justify-between text-xs"><span>${c.label}</span><kbd class="px-1.5 py-0.5 text-[10px] font-mono rounded subtle-bg border border-hairline">${c.shortcut}</kbd></button>`).join('');
+      document.querySelectorAll('.cmd-item').forEach(btn => btn.addEventListener('click', () => { const c = COMMANDS.find(x => x.id === btn.dataset.cmd); closeCmdPalette(); c?.action(); }));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applyTheme(); initTimelineGrid(); renderHeader(); renderLeads(); renderLeadInspector(); renderTimelineBlocks(); refreshIcons();
+      setTimeout(scrollToCurrentTime, 100);
+      setInterval(updateCurrentTimeIndicator, 60000);
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+      document.getElementById('btn-prev-day').addEventListener('click', () => jumpToDate(addDays(state.selectedDate, -1)));
+      document.getElementById('btn-next-day').addEventListener('click', () => jumpToDate(addDays(state.selectedDate, 1)));
+      document.getElementById('btn-today').addEventListener('click', () => jumpToDate(getDateKey()));
+      document.getElementById('btn-open-calendar').addEventListener('click', () => document.getElementById('date-picker-hidden').showPicker?.());
+      document.getElementById('date-picker-hidden').addEventListener('change', e => { if (e.target.value) jumpToDate(e.target.value); });
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); renderTimelineBlocks(); });
+      document.getElementById('btn-jump-now').addEventListener('click', scrollToCurrentTime);
+      document.getElementById('btn-new-block').addEventListener('click', () => openBlockModal());
+      document.getElementById('btn-close-block-modal').addEventListener('click', closeBlockModal);
+      document.getElementById('btn-cancel-block').addEventListener('click', closeBlockModal);
+      document.getElementById('stage-filter-select').addEventListener('change', e => { state.stageFilter = e.target.value; saveState(); renderLeads(); });
+      document.getElementById('rep-filter-select').addEventListener('change', e => { state.repFilter = e.target.value; saveState(); renderLeads(); });
+      document.getElementById('timeline-rep-select').addEventListener('change', e => { state.timelineRepFilter = e.target.value; saveState(); renderTimelineBlocks(); });
+
+      // File Import Listeners
+      document.getElementById('btn-open-import-modal').addEventListener('click', openImportModal);
+      document.getElementById('btn-close-import-modal').addEventListener('click', closeImportModal);
+      document.getElementById('btn-cancel-import').addEventListener('click', closeImportModal);
+      document.getElementById('sales-file-input').addEventListener('change', e => handleFilesSelected(e.target.files));
+      document.getElementById('btn-confirm-import').addEventListener('click', commitImportBatch);
+
+      document.getElementById('quick-capture-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.value.trim()) {
+          const raw = e.target.value.trim();
+          const tMatch = raw.match(/@(\d{1,2}):(\d{2})/);
+          if (tMatch) {
+            const startMins = Math.min(23, parseInt(tMatch[1], 10)) * 60 + Math.round(Math.min(59, parseInt(tMatch[2], 10)) / 15) * 15;
+            const title = raw.replace(tMatch[0], '').replace(/#[a-z]+|![a-z0-9]+|\b\d+[mh]\b/gi, '').replace(/\s+/g, ' ').trim() || 'Sales Slot';
+            createBlock({ title, startMins, duration: 60, category: 'walkthrough' });
+            showToast(`Booked "${title}" at ${formatDisplayTime(startMins)}`);
+          } else {
+            const id = 'lead-' + Date.now();
+            state.leads.unshift({ id, name: raw, contact: 'Quick Capture', channel: 'SMS', scope: 'Interior', value: 0, stage: 'New Inquiry', followUpDate: getDateKey(), repId: state.reps[0]?.id || '', messages: [{ channel: 'System', time: 'Just now', text: 'Created via quick capture.' }] });
+            state.selectedLeadId = id;
+            saveState(); renderLeads(); renderLeadInspector();
+            showToast(`Added lead "${raw}"`);
+          }
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('add-lead-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('new-lead-name').value.trim();
+        if (!name) return;
+        const id = 'lead-' + Date.now();
+        state.leads.unshift({
+          id,
+          name,
+          contact: 'Direct Entry',
+          channel: document.getElementById('new-lead-channel').value,
+          scope: document.getElementById('new-lead-scope').value,
+          value: Number(document.getElementById('new-lead-value').value || 0),
+          stage: 'New Inquiry',
+          followUpDate: getDateKey(),
+          repId: document.getElementById('new-lead-rep').value,
+          messages: [{ channel: 'System', time: 'Just now', text: 'Lead added to Chronos Sales.' }]
+        });
+        state.selectedLeadId = id;
+        e.target.reset();
+        saveState(); renderLeads(); renderLeadInspector();
+        showToast(`Added "${name}"`);
+      });
+
+      document.getElementById('btn-save-lead-detail').addEventListener('click', () => {
+        const lead = getLeadById(state.selectedLeadId);
+        if (!lead) return;
+        lead.repId = document.getElementById('detail-rep').value;
+        lead.stage = document.getElementById('detail-stage').value;
+        lead.followUpDate = document.getElementById('detail-followup').value;
+        lead.value = Number(document.getElementById('detail-quote-val').value || 0);
+        saveState(); renderLeads(); renderLeadInspector();
+        showToast(`Saved ${lead.name}`);
+      });
+
+      document.getElementById('btn-plus-3d-followup').addEventListener('click', () => {
+        const lead = getLeadById(state.selectedLeadId);
+        if (!lead) return;
+        lead.followUpDate = addDays(getDateKey(), 3);
+        lead.messages.push({ channel: 'Follow-Up', time: 'Today', text: `Next follow-up scheduled for ${lead.followUpDate}.` });
+        saveState(); renderLeads(); renderLeadInspector();
+        showToast(`Follow-up set to ${lead.followUpDate}`);
+      });
+
+      document.getElementById('message-log-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const lead = getLeadById(state.selectedLeadId);
+        const input = document.getElementById('msg-text-input');
+        if (!lead || !input.value.trim()) return;
+        lead.messages.push({ channel: document.getElementById('msg-channel-select').value, time: 'Just now', text: input.value.trim() });
+        input.value = '';
+        saveState(); renderLeadInspector();
+      });
+
+      document.getElementById('block-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('block-id').value;
+        const payload = {
+          title: document.getElementById('block-title-input').value.trim(),
+          startMins: timeStrToMins(document.getElementById('block-start-input').value),
+          duration: parseInt(document.getElementById('block-duration-input').value, 10),
+          category: document.getElementById('block-category-input').value,
+          repId: document.getElementById('block-rep-input').value,
+          notes: document.getElementById('block-notes-input').value.trim()
+        };
+        if (!state.blocks[state.selectedDate]) state.blocks[state.selectedDate] = [];
+        if (id) {
+          const idx = state.blocks[state.selectedDate].findIndex(b => b.id === id);
+          if (idx !== -1) state.blocks[state.selectedDate][idx] = { id, ...payload };
+        } else {
+          createBlock(payload);
+        }
+        saveState(); renderTimelineBlocks(); renderHeader(); closeBlockModal();
+      });
+
+      document.getElementById('btn-delete-block').addEventListener('click', () => {
+        const id = document.getElementById('block-id').value;
+        if (id && state.blocks[state.selectedDate]) {
+          state.blocks[state.selectedDate] = state.blocks[state.selectedDate].filter(b => b.id !== id);
+          saveState(); renderTimelineBlocks(); renderHeader(); closeBlockModal();
+        }
+      });
+
+      document.getElementById('add-rep-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('new-rep-name').value.trim();
+        const zone = document.getElementById('new-rep-zone').value.trim();
+        if (!name) return;
+        state.reps.push({ id: 'rep-' + Date.now(), name, zone });
+        e.target.reset();
+        saveState(); syncRepDropdowns(); renderRepsView(); renderLeads();
+        showToast(`Added sales rep ${name}`);
+      });
+
+      document.getElementById('btn-auto-block-followups').addEventListener('click', () => {
+        const today = getDateKey();
+        const due = (state.leads || []).filter(l => l.stage !== 'Lost' && l.followUpDate && l.followUpDate <= today).slice(0, 3);
+        due.forEach(l => createBlock({ title: `Follow-Up: ${l.name}`, startMins: findNextOpenSlot(30), duration: 30, category: 'followup', repId: l.repId || '' }));
+        showToast(`Blocked ${due.length} due follow-up(s)`);
+      });
+
+      document.getElementById('btn-schedule-all-due').addEventListener('click', () => {
+        document.getElementById('btn-auto-block-followups').click();
+        switchView('cockpit');
+      });
+
+      document.getElementById('btn-export-backup').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chronos-sales-handyman-painting-${getDateKey()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported Chronos Sales JSON');
+      });
+
+      document.getElementById('btn-clear-data').addEventListener('click', () => {
+        if (confirm('Permanently erase all stored Chronos Sales leads, reps, and calendar slots?')) {
+          localStorage.removeItem(STORAGE_KEY);
+          state = createEmptySalesState();
+          saveState();
+          renderHeader(); renderLeads(); renderLeadInspector(); renderTimelineBlocks();
+          if (state.activeView === 'reps') renderRepsView();
+          if (state.activeView === 'metrics') renderMetricsView();
+          if (state.activeView === 'followups') renderFollowupsView();
+          showToast('All Chronos Sales data cleared', 'trash-2');
+        }
+      });
+
+      document.getElementById('btn-cmd-palette').addEventListener('click', openCmdPalette);
+      document.getElementById('cmd-search-input').addEventListener('input', e => renderCmdResults(e.target.value));
+      document.addEventListener('keydown', e => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmdPalette(); }
+        else if (e.key === 'Escape') { closeCmdPalette(); closeBlockModal(); closeImportModal(); }
+      });
+    });
+  </script>
+</body>
+</html>
