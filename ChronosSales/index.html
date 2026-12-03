@@ -420,8 +420,18 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script type="module">
-    import { scoreLead, recommendRepForLead, estimateQuoteBreakdown } from './si-engine.js';
+        import { scoreLead, recommendRepForLead, estimateQuoteBreakdown } from './si-engine.js';
     import { computeSalesControlMetrics } from './sales-framework.js';
+    import { analyzeFollowUpCadence } from './tools/01-follow-up-cadence.js';
+    import { calculatePipelineForecast } from './tools/02-sales-forecast.js';
+    import { balanceTerritoryWorkload } from './tools/03-territory-balancer.js';
+    import { getWalkthroughChecklist } from './tools/04-walkthrough-prep.js';
+    import { summarizeChannelActivity } from './tools/05-channel-response-tracker.js';
+    import { analyzeLostOpportunities } from './tools/06-loss-analyzer.js';
+    import { estimateRepCommissions } from './tools/07-commission-calculator.js';
+    import { recordQuoteRevision } from './tools/08-quote-revision-tracker.js';
+    import { flagRepeatAndReferrals } from './tools/09-repeat-referral-tracker.js';
+    import { getSeasonalPaintingPlan } from './tools/10-seasonal-planner.js';
 
     const STORAGE_KEY = 'chronos_sales_handyman_si_v1';
     const HOUR_HEIGHT = 64;
@@ -612,6 +622,42 @@
       }).join('');
     }
 
+        function renderToolsToolkitSummary() {
+      const forecast = calculatePipelineForecast(state.leads, state.monthlyQuota);
+      const dueFollowups = analyzeFollowUpCadence(state.leads, state.selectedDate).filter(x => x.urgency !== 'Scheduled');
+      const workload = balanceTerritoryWorkload(state.leads, state.reps, state.blocks);
+      const channels = summarizeChannelActivity(state.leads);
+      const lost = analyzeLostOpportunities(state.leads);
+      const commissions = estimateRepCommissions(state.leads, state.reps);
+      const tags = flagRepeatAndReferrals(state.leads);
+      const season = getSeasonalPaintingPlan();
+      const selLead = getLead(state.selectedLeadId);
+      const checklist = getWalkthroughChecklist(selLead ? selLead.scope : 'Interior');
+
+      const metricsGrid = document.getElementById('metrics-kpi-grid');
+      if (metricsGrid && state.activeView === 'metrics') {
+        const extra = document.createElement('div');
+        extra.className = 'col-span-full grid grid-cols-1 md:grid-cols-3 gap-4 pt-2';
+        extra.innerHTML = `
+          <div class="p-4 rounded-xl panel border border-hairline space-y-1.5 text-xs">
+            <div class="font-semibold text-indigo-300">Forecast &amp; Follow-Ups (#1, #2, #10)</div>
+            <div class="font-mono text-zinc-300">Weighted Open: ${forecast.weightedPipeline.toLocaleString()} · Due/Overdue: ${dueFollowups.length}</div>
+            <div class="text-zinc-400">${escapeHtml(season.season)}: ${escapeHtml(season.pacingNote)}</div>
+          </div>
+          <div class="p-4 rounded-xl panel border border-hairline space-y-1.5 text-xs">
+            <div class="font-semibold text-emerald-300">Territory &amp; Commissions (#3, #7, #9)</div>
+            <div class="font-mono text-zinc-300">Reps Tracked: ${workload.length} · Est. Comm: ${commissions.reduce((s, c) => s + c.estimatedCommission, 0).toLocaleString()}</div>
+            <div class="text-zinc-400">Repeat/Referral Leads: ${tags.filter(t => t.isRepeat || t.isReferral).length}</div>
+          </div>
+          <div class="p-4 rounded-xl panel border border-hairline space-y-1.5 text-xs">
+            <div class="font-semibold text-amber-300">Channels, Losses &amp; Prep (#4, #5, #6, #8)</div>
+            <div class="font-mono text-zinc-300">Awaiting Reply: ${channels.reduce((s, c) => s + c.awaitingReplyCount, 0)} · Lost: ${lost.totalLostCount}</div>
+            <div class="text-zinc-400">Walkthrough Prep (${selLead ? escapeHtml(selLead.scope) : 'Interior'}): ${escapeHtml(checklist[0])}</div>
+          </div>
+        `;
+        metricsGrid.appendChild(extra);
+      }
+    }
     function renderMetricsPanel() {
       const m = computeSalesControlMetrics(state.leads, state.reps, state.monthlyQuota);
       const grid = document.getElementById('metrics-kpi-grid');
@@ -649,7 +695,7 @@
           ? metrics.repBreakdown.map(r => `<div class="p-4 rounded-xl panel border border-hairline space-y-1"><div class="font-semibold text-sm">${escapeHtml(r.name)}</div><div class="text-xs text-indigo-400">${escapeHtml(r.zone)}</div><div class="text-[11px] font-mono text-zinc-400 pt-1">Active: ${r.activeCount} ($${r.repPipeline.toLocaleString()}) · Won: $${r.repWonVal.toLocaleString()} (${r.repAttainmentPct}% share)</div></div>`).join('')
           : `<div class="p-4 rounded-xl panel border border-dashed border-hairline text-xs text-zinc-400">No sales reps added yet.</div>`;
       }
-      if (view === 'metrics') { renderMetricsPanel(); }
+      if (view === 'metrics') { renderMetricsPanel(); renderToolsToolkitSummary(); }
     }
 
     let importBatch = { leads: [], reps: [] };
@@ -830,3 +876,4 @@
   </script>
 </body>
 </html>
+
