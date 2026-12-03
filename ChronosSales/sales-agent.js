@@ -1,5 +1,3 @@
-// Chronos Sales Management Agent (Mathur, 2008 operational framework + live pipeline diagnostics)
-
 export function createDefaultAgentMemory() {
   return {
     playbookRules: [
@@ -10,6 +8,45 @@ export function createDefaultAgentMemory() {
     ],
     learnedExamples: []
   };
+}
+
+export function buildAgentActionItems(state = {}) {
+  const leads = Array.isArray(state.leads) ? state.leads : [];
+  const today = state.selectedDate || new Date().toISOString().slice(0, 10);
+  const openLeads = leads.filter(l => !['Won', 'Lost'].includes(l.stage));
+  const items = [];
+
+  openLeads
+    .filter(l => l.followUpDate && l.followUpDate <= today)
+    .slice(0, 4)
+    .forEach(l => {
+      items.push({
+        id: 'act-fu-' + l.id,
+        leadId: l.id,
+        badge: l.followUpDate < today ? 'Overdue' : 'Due Today',
+        tone: l.followUpDate < today ? 'rose' : 'amber',
+        title: l.name,
+        detail: `${l.stage} · $${Number(l.value || 0).toLocaleString()} · Due ${l.followUpDate}`,
+        actionType: 'bump3d'
+      });
+    });
+
+  openLeads
+    .filter(l => !l.repId)
+    .slice(0, 3)
+    .forEach(l => {
+      items.push({
+        id: 'act-rep-' + l.id,
+        leadId: l.id,
+        badge: 'Unassigned',
+        tone: 'indigo',
+        title: l.name,
+        detail: `${l.scope || 'Interior'} · ${l.stage} · $${Number(l.value || 0).toLocaleString()}`,
+        actionType: 'assignBestRep'
+      });
+    });
+
+  return items.slice(0, 6);
 }
 
 export function buildDailySalesBriefing(state = {}) {
@@ -24,47 +61,24 @@ export function buildDailySalesBriefing(state = {}) {
 
   const openValue = openLeads.reduce((s, l) => s + Number(l.value || 0), 0);
   const wonValue = wonLeads.reduce((s, l) => s + Number(l.value || 0), 0);
-  const unassignedOpen = openLeads.filter(l => !l.repId);
   const dueFollowups = openLeads.filter(l => l.followUpDate && l.followUpDate <= today);
-  const quotesSent = openLeads.filter(l => l.stage === 'Quote Sent');
-
-  const priorities = [];
-  if (dueFollowups.length > 0) {
-    priorities.push(`Follow up on ${dueFollowups.length} due/overdue lead(s) (${dueFollowups.slice(0, 3).map(l => l.name).join(', ')}).`);
-  }
-  if (unassignedOpen.length > 0) {
-    priorities.push(`Assign sales reps to ${unassignedOpen.length} unassigned active lead(s) to prevent stall.`);
-  }
-  if (quotesSent.length > 0) {
-    priorities.push(`Review ${quotesSent.length} sent quote(s) worth $${quotesSent.reduce((s, l) => s + Number(l.value || 0), 0).toLocaleString()} and confirm decision timelines.`);
-  }
-  if (reps.length === 0 && leads.length > 0) {
-    priorities.push('Add your sales reps under Sales Reps so territories and quotas can be balanced.');
-  }
-  if (priorities.length === 0) {
-    priorities.push('Pipeline has no urgent bottlenecks right now. Focus on prospecting, walkthrough prep, or importing new leads.');
-  }
 
   return {
-    summary: `Active Pipeline: ${openLeads.length} leads ($${openValue.toLocaleString()}) · Won: ${wonLeads.length} ($${wonValue.toLocaleString()}) · Lost: ${lostLeads.length}${quota > 0 ? ` · Quota: $${quota.toLocaleString()}` : ''}`,
-    priorities,
-    stats: {
-      openCount: openLeads.length,
-      openValue,
-      wonCount: wonLeads.length,
-      wonValue,
-      lostCount: lostLeads.length,
-      unassignedCount: unassignedOpen.length,
-      dueFollowupCount: dueFollowups.length
-    }
+    kpis: [
+      { label: 'Open Pipeline', value: `$${openValue.toLocaleString()}`, sub: `${openLeads.length} active leads` },
+      { label: 'Won Revenue', value: `$${wonValue.toLocaleString()}`, sub: `${wonLeads.length} won · ${lostLeads.length} lost` },
+      { label: 'Follow-Ups Due', value: String(dueFollowups.length), sub: `Through ${today}` },
+      { label: 'Sales Reps', value: String(reps.length), sub: quota > 0 ? `Quota $${quota.toLocaleString()}` : 'No quota set' }
+    ]
   };
 }
 
-export function generateLeadCoaching(lead, allLeads = [], reps = [], memory = createDefaultAgentMemory()) {
+export function generateLeadCoaching(lead, reps = [], memory = createDefaultAgentMemory()) {
   if (!lead) {
     return {
       headline: 'No lead selected',
-      advice: 'Select a lead in Pipeline or import leads to get tailored sales coaching, objection handling, and follow-up drafts.',
+      tag: 'Idle',
+      advice: 'Pick a lead from Pipeline or an action card on the left to generate tailored coaching and a ready-to-send message.',
       draftMessage: ''
     };
   }
@@ -74,65 +88,90 @@ export function generateLeadCoaching(lead, allLeads = [], reps = [], memory = cr
   const scope = lead.scope || 'Interior';
   const stage = lead.stage || 'New Inquiry';
 
-  let headline = `${lead.name} — ${stage} (${scope})`;
+  let tag = 'Next Step';
   let advice = '';
   let draftMessage = '';
 
   if (stage === 'New Inquiry') {
-    advice = `Confirm ${scope.toLowerCase()} scope, surface prep needs, and book a walkthrough slot${rep ? ` with ${rep.name}` : ' and assign a sales rep'}.`;
-    draftMessage = `Hi ${lead.name}, thanks for reaching out to Handyman Painting L.L.C regarding your ${scope.toLowerCase()} painting project. Are you available for a quick walkthrough so we can give you an accurate estimate?`;
+    tag = 'Qualify & Book';
+    advice = `Confirm ${scope.toLowerCase()} scope, surface prep requirements, and book a walkthrough${rep ? ` with ${rep.name}` : ' (assign a rep first)'}.`;
+    draftMessage = `Hi ${lead.name}, thanks for reaching out to Handyman Painting L.L.C about your ${scope.toLowerCase()} project. Are you open to a quick walkthrough so we can put together an accurate quote?`;
   } else if (stage === 'Walk-Through Booked') {
-    advice = `Walk into the site visit with a scope checklist for ${scope.toLowerCase()}, clarify prep vs. finish expectations, and send a clear quote promptly afterward.`;
-    draftMessage = `Hi ${lead.name}, looking forward to our ${scope.toLowerCase()} walkthrough with Handyman Painting L.L.C. Let me know if any access or prep details have changed ahead of our visit.`;
+    tag = 'Site Visit';
+    advice = `Bring a ${scope.toLowerCase()} prep checklist, clarify finish/sheen expectations on site, and send a clear itemized quote promptly.`;
+    draftMessage = `Hi ${lead.name}, confirming our ${scope.toLowerCase()} walkthrough with Handyman Painting L.L.C. Let me know if anything on site has changed beforehand.`;
   } else if (stage === 'Quote Sent') {
-    advice = `Quote is at $${val.toLocaleString()}. Ask a low-friction closing question, address price/timing/prep concerns directly, and set the next follow-up date.`;
-    draftMessage = `Hi ${lead.name}, checking in on the ${scope.toLowerCase()} estimate we sent for Handyman Painting L.L.C. Do you have any questions on prep, paint options, or scheduling?`;
+    tag = 'Close / Follow-Up';
+    advice = `Quote is $${val.toLocaleString()}. Ask a direct question about scope, prep, or timing and lock in the next follow-up date.`;
+    draftMessage = `Hi ${lead.name}, following up on your $${val.toLocaleString()} ${scope.toLowerCase()} estimate from Handyman Painting L.L.C. Any questions on prep, paint, or scheduling?`;
   } else if (stage === 'Won') {
-    advice = `Deal won at $${val.toLocaleString()}. Export the Chronos OS bridge payload and confirm handoff details for scheduling.`;
-    draftMessage = `Hi ${lead.name}, we are excited to get your ${scope.toLowerCase()} project started with Handyman Painting L.L.C. We will share scheduling updates shortly.`;
+    tag = 'Handoff';
+    advice = `Won at $${val.toLocaleString()}. Export the Chronos OS bridge payload and confirm handoff details.`;
+    draftMessage = `Hi ${lead.name}, we are all set with your ${scope.toLowerCase()} project at Handyman Painting L.L.C. We will keep you posted on scheduling.`;
   } else {
-    advice = `Deal marked Lost${lead.lossReason ? ` (${lead.lossReason})` : ''}. Log the root cause so future estimates and follow-ups improve.`;
-    draftMessage = `Hi ${lead.name}, thanks again for considering Handyman Painting L.L.C for your ${scope.toLowerCase()} project. If plans shift down the road, we are here to help.`;
+    tag = 'Review';
+    advice = `Marked Lost${lead.lossReason ? ` (${lead.lossReason})` : ''}. Capture the reason so future estimates and follow-ups stay sharp.`;
+    draftMessage = `Hi ${lead.name}, thanks for giving Handyman Painting L.L.C a look on your ${scope.toLowerCase()} project. Reach out anytime if plans open back up.`;
   }
 
-  if (Array.isArray(memory?.learnedExamples) && memory.learnedExamples.length > 0) {
-    const latest = memory.learnedExamples[memory.learnedExamples.length - 1];
-    advice += ` [Trained Note: ${latest}]`;
-  }
+  const latestRule = Array.isArray(memory?.learnedExamples) && memory.learnedExamples.length
+    ? memory.learnedExamples[memory.learnedExamples.length - 1]
+    : '';
 
-  return { headline, advice, draftMessage };
+  return {
+    headline: `${lead.name} · ${stage}`,
+    tag,
+    advice,
+    latestRule,
+    draftMessage
+  };
 }
 
 export function answerSalesManagerQuery(question = '', state = {}, memory = createDefaultAgentMemory()) {
   const q = String(question || '').trim().toLowerCase();
-  const briefing = buildDailySalesBriefing(state);
   const leads = Array.isArray(state.leads) ? state.leads : [];
   const reps = Array.isArray(state.reps) ? state.reps : [];
+  const today = state.selectedDate || new Date().toISOString().slice(0, 10);
 
-  if (!q) {
-    return `${briefing.summary}\nTop Priorities:\n- ${briefing.priorities.join('\n- ')}`;
-  }
-
-  if (q.includes('follow') || q.includes('overdue') || q.includes('due')) {
-    const today = state.selectedDate || new Date().toISOString().slice(0, 10);
+  if (q.includes('follow') || q.includes('due') || q.includes('overdue')) {
     const due = leads.filter(l => !['Won', 'Lost'].includes(l.stage) && l.followUpDate && l.followUpDate <= today);
-    if (!due.length) return 'No active leads have overdue or due-today follow-up dates right now.';
-    return `Due/Overdue Follow-Ups (${due.length}):\n` + due.map(l => `- ${l.name} (${l.stage}, $${Number(l.value || 0).toLocaleString()}, due ${l.followUpDate})`).join('\n');
+    if (!due.length) return { title: 'Follow-Up Check', bullets: ['No due or overdue follow-ups on the selected date.'] };
+    return {
+      title: `Due / Overdue Follow-Ups (${due.length})`,
+      bullets: due.map(l => `${l.name} — ${l.stage} · $${Number(l.value || 0).toLocaleString()} (Due ${l.followUpDate})`)
+    };
   }
 
-  if (q.includes('rep') || q.includes('assign') || q.includes('workload') || q.includes('territory')) {
-    if (!reps.length) return 'No sales reps are configured yet. Add reps in the Sales Reps tab first.';
-    return reps.map(r => {
-      const count = leads.filter(l => l.repId === r.id && !['Won', 'Lost'].includes(l.stage)).length;
-      const val = leads.filter(l => l.repId === r.id && !['Won', 'Lost'].includes(l.stage)).reduce((s, l) => s + Number(l.value || 0), 0);
-      return `- ${r.name} (${r.zone || 'General'}): ${count} active lead(s), $${val.toLocaleString()} open pipeline`;
-    }).join('\n');
+  if (q.includes('rep') || q.includes('load') || q.includes('territory') || q.includes('assign')) {
+    if (!reps.length) return { title: 'Sales Rep Load', bullets: ['No sales reps added yet. Add reps under Sales Reps.'] };
+    return {
+      title: 'Sales Rep Workload',
+      bullets: reps.map(r => {
+        const active = leads.filter(l => l.repId === r.id && !['Won', 'Lost'].includes(l.stage));
+        const val = active.reduce((s, l) => s + Number(l.value || 0), 0);
+        return `${r.name} (${r.zone || 'General'}): ${active.length} active · $${val.toLocaleString()} open`;
+      })
+    };
   }
 
-  if (q.includes('quota') || q.includes('forecast') || q.includes('revenue') || q.includes('won')) {
-    return `${briefing.summary}\nGuidance: Track Quote Sent -> Won conversion weekly and keep follow-up dates current on every open estimate.`;
+  if (q.includes('quote') || q.includes('bottleneck') || q.includes('sent')) {
+    const sent = leads.filter(l => l.stage === 'Quote Sent');
+    if (!sent.length) return { title: 'Sent Quotes', bullets: ['No leads currently in Quote Sent.'] };
+    return {
+      title: `Open Quotes Sent (${sent.length})`,
+      bullets: sent.map(l => `${l.name} — $${Number(l.value || 0).toLocaleString()} · Follow-up ${l.followUpDate || 'unset'}`)
+    };
   }
 
-  const ruleHint = memory?.playbookRules?.[0] ? `\nPlaybook Principle: ${memory.playbookRules[0]}` : '';
-  return `${briefing.summary}\nRecommended Focus: ${briefing.priorities[0]}${ruleHint}`;
+  const open = leads.filter(l => !['Won', 'Lost'].includes(l.stage));
+  const won = leads.filter(l => l.stage === 'Won');
+  const rule = memory?.playbookRules?.[0] || 'Keep follow-ups current and balance rep workload.';
+  return {
+    title: 'Pipeline Snapshot',
+    bullets: [
+      `${open.length} active lead(s) worth $${open.reduce((s, l) => s + Number(l.value || 0), 0).toLocaleString()}`,
+      `${won.length} won deal(s) worth $${won.reduce((s, l) => s + Number(l.value || 0), 0).toLocaleString()}`,
+      `Core Rule: ${rule}`
+    ]
+  };
 }
