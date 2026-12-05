@@ -1,28 +1,51 @@
 ﻿(() => {
   const isFileOrigin = window.location.protocol === "file:";
-  // 1. Prevent nested self-iframes on file:// origins
+  // Prevent nested self-iframes on file:// origins
   if (isFileOrigin && window.top !== window.self) {
     try {
       window.top.location.href = window.location.href;
     } catch {}
   }
-  // Block any iframe src pointing back to index.html under file://
+  function isSelfIndexUrl(val) {
+    if (!val) return false;
+    const s = String(val).trim();
+    return s === "" || s === "#" || s === "about:blank" || /file:\/\/\/D:\/ChronosOS\/index\.html/i.test(s);
+  }
+  function sanitizeFrames() {
+    document.querySelectorAll("iframe").forEach(frame => {
+      const srcAttr = frame.getAttribute("src");
+      if (isFileOrigin && isSelfIndexUrl(srcAttr)) {
+        frame.removeAttribute("src");
+        try { frame.srcdoc = ""; } catch {}
+      }
+    });
+  }
   if (isFileOrigin) {
-    const cleanFrames = () => {
-      document.querySelectorAll("iframe").forEach(frame => {
-        const src = (frame.getAttribute("src") || "").trim();
-        if (!src || src === "#" || src === "about:blank" || /file:\/\/\/D:\/ChronosOS\/index\.html/i.test(src)) {
-          frame.removeAttribute("src");
+    const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "src");
+    if (desc && desc.set) {
+      Object.defineProperty(HTMLIFrameElement.prototype, "src", {
+        configurable: true,
+        get() { return desc.get.call(this); },
+        set(val) {
+          if (isSelfIndexUrl(val)) return;
+          return desc.set.call(this, val);
         }
       });
-    };
+    }
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", cleanFrames);
+      document.addEventListener("DOMContentLoaded", sanitizeFrames);
     } else {
-      cleanFrames();
+      sanitizeFrames();
     }
   }
-  // 2. Intercept unauthenticated/401 Formspree fetch requests when running locally or unconfigured
+  // Filter Tailwind CDN production console warning in local dev
+  const origWarn = console.warn.bind(console);
+  console.warn = (...args) => {
+    const msg = args.map(a => (typeof a === "string" ? a : "")).join(" ");
+    if (/cdn\.tailwindcss\.com should not be used in production/i.test(msg)) return;
+    origWarn(...args);
+  };
+  // Intercept 401 Formspree calls on file:// or unconfigured endpoints
   const origFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : (input && input.url) || "";
@@ -35,7 +58,7 @@
     const res = await origFetch(input, init);
     if (/formspree\.io\/api\/0\/forms\/xyegprla/i.test(url) && res.status === 401) {
       return new Response(
-        JSON.stringify({ ok: false, unauthorized: true, reason: "Formspree returned 401; check form key or origin settings" }),
+        JSON.stringify({ ok: false, unauthorized: true, reason: "Formspree returned 401" }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }

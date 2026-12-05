@@ -10,17 +10,55 @@
   min-width: 0 !important;
   padding-bottom: 24px;
 }
+.chronos-dnd-card {
+  position: relative;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  min-width: 0;
+  max-width: 100%;
+}
+.chronos-dnd-card.dragging {
+  opacity: 0.55;
+}
+.chronos-dnd-card.drag-over {
+  border-top: 2px solid #2563eb !important;
+}
+.chronos-dnd-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.chronos-dnd-handle,
+.chronos-dnd-collapse {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  cursor: grab;
+  font-weight: 600;
+}
+.chronos-dnd-handle:active {
+  cursor: grabbing;
+}
+.chronos-dnd-collapse {
+  cursor: pointer;
+}
+.chronos-dnd-card.collapsed > :not(.chronos-dnd-toolbar):not(.chronos-dnd-header-keep) {
+  display: none !important;
+}
 .chronos-inspector-wrap {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   font-size: 12.5px;
   min-width: 0;
   max-width: 100%;
-  box-sizing: border-box;
 }
 .chronos-inspector-wrap *,
 .chronos-inspector-wrap *::before,
@@ -71,7 +109,7 @@
 .chronos-insp-panel {
   display: none;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 .chronos-insp-panel.active {
   display: flex;
@@ -79,7 +117,7 @@
 .chronos-insp-section {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 .chronos-insp-section label,
 .chronos-insp-title {
@@ -133,7 +171,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 150px;
+  max-height: 140px;
   overflow-y: auto;
 }
 .chronos-list-row {
