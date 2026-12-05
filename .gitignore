@@ -2,3 +2,10 @@
 *.bak.*
 .DS_Store
 Thumbs.db
+# Chronos OS standalone desktop build artifacts
+desktop-app/build/
+desktop-app/dist/
+desktop-app/web_bundle/
+desktop-app/*.spec
+node_modules/
+mobile-app/node_modules/

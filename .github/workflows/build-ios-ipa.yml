@@ -1,0 +1,42 @@
+﻿name: Build Chronos OS Unsigned IPA
+on:
+  workflow_dispatch:
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Capacitor dependencies and sync iOS
+        working-directory: mobile-app
+        run: |
+          npm ci
+          npx cap sync ios
+      - name: Build unsigned iOS app bundle
+        working-directory: mobile-app/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            SYMROOT="$PWD/build" \
+            clean build
+      - name: Package .app into ChronosOS.ipa
+        working-directory: mobile-app/ios/App/build/Release-iphoneos
+        run: |
+          mkdir -p Payload
+          cp -R App.app Payload/
+          zip -r ChronosOS.ipa Payload
+      - name: Upload ChronosOS.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChronosOS-ipa
+          path: mobile-app/ios/App/build/Release-iphoneos/ChronosOS.ipa

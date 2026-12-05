@@ -1,0 +1,12 @@
+﻿{
+  "name": "chronos-os-mobile",
+  "version": "1.0.0",
+  "description": "Chronos OS mobile wrapper for Android and iOS",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/ios": "^6.0.0"
+  }
+}

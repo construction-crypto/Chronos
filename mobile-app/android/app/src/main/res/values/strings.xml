@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Chronos OS</string>
+    <string name="title_activity_main">Chronos OS</string>
+    <string name="package_name">co.handymanpaintingllc.chronosos</string>
+    <string name="custom_url_scheme">co.handymanpaintingllc.chronosos</string>
+</resources>

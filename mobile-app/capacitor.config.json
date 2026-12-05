@@ -1,0 +1,14 @@
+﻿{
+  "appId": "co.handymanpaintingllc.chronosos",
+  "appName": "Chronos OS",
+  "webDir": "../desktop-app/web_bundle",
+  "server": {
+    "url": "https://handymanpaintingllc.co/admin-dashboard",
+    "allowNavigation": ["handymanpaintingllc.co"]
+  },
+  "plugins": {
+    "CapacitorCookies": {
+      "enabled": true
+    }
+  }
+}
