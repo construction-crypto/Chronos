@@ -1,0 +1,209 @@
+﻿.chronos-block-selected {
+  outline: 2px solid #2563eb !important;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22) !important;
+}
+.chronos-right-pane-scroll {
+  max-height: calc(100vh - 96px);
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  min-width: 0 !important;
+  padding-bottom: 24px;
+}
+.chronos-inspector-wrap {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.chronos-inspector-wrap *,
+.chronos-inspector-wrap *::before,
+.chronos-inspector-wrap *::after {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.chronos-insp-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-weight: 600;
+  font-size: 12px;
+}
+.chronos-insp-banner span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chronos-insp-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.chronos-insp-tab {
+  padding: 5px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #f9fafb;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chronos-insp-tab.active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+.chronos-insp-panel {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.chronos-insp-panel.active {
+  display: flex;
+}
+.chronos-insp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.chronos-insp-section label,
+.chronos-insp-title {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.chronos-insp-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.chronos-insp-meta {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.chronos-insp-section textarea,
+.chronos-insp-section input[type="number"],
+.chronos-insp-section input[type="text"],
+.chronos-insp-section select {
+  width: 100%;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+.chronos-inline-add {
+  display: flex;
+  gap: 4px;
+}
+.chronos-inline-add input {
+  flex: 1;
+}
+.chronos-mini-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #ffffff;
+  white-space: nowrap;
+}
+.chronos-mini-btn.primary {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+.chronos-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.chronos-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #f9fafb;
+}
+.chronos-list-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  cursor: pointer;
+  margin: 0;
+  font-weight: 400;
+  word-break: break-word;
+}
+.chronos-list-row.done span {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.chronos-row-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.chronos-icon-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+.chronos-sop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chronos-sop-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  font-size: 11px;
+}
+.chronos-sop-save-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 6px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+}
+.chronos-price-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.chronos-res-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
