@@ -19,8 +19,9 @@ jobs:
       - name: Build unsigned iOS app bundle
         working-directory: mobile-app/ios/App
         run: |
+          pod install --repo-update
           xcodebuild \
-            -project App.xcodeproj \
+            -workspace App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
