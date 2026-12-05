@@ -1,0 +1,52 @@
+{
+  "contractors": [
+    {
+      "contractor_id": "CTR-01",
+      "name": "Northstar Coating Crew",
+      "trade": "Painting",
+      "tier": "Current",
+      "contact_method": "SMS / Phone",
+      "phone_or_email": "320-555-0141",
+      "hourly_rate": 65.0,
+      "available": true,
+      "outreach_count": 1,
+      "last_contacted": "2026-11-22 17:08:11"
+    },
+    {
+      "contractor_id": "CTR-02",
+      "name": "Prairie Ridge Builders",
+      "trade": "Roofing",
+      "tier": "Current",
+      "contact_method": "Email / Phone",
+      "phone_or_email": "320-555-0188",
+      "hourly_rate": 85.0,
+      "available": true,
+      "outreach_count": 0,
+      "last_contacted": null
+    },
+    {
+      "contractor_id": "CTR-03",
+      "name": "Valley Drywall & Trim",
+      "trade": "Painting",
+      "tier": "New",
+      "contact_method": "Phone / Onboarding",
+      "phone_or_email": "320-555-0192",
+      "hourly_rate": 55.0,
+      "available": true,
+      "outreach_count": 1,
+      "last_contacted": "2026-11-22 17:08:11"
+    }
+  ],
+  "work_orders": [
+    {
+      "work_order_id": "WO-1001",
+      "title": "Exterior Repaint",
+      "trade": "Painting",
+      "location": "Montevideo, MN",
+      "priority": "P2",
+      "status": "Outreach Active",
+      "assigned_contractor_id": null,
+      "created_at": "2026-11-22 17:08:11"
+    }
+  ]
+}
